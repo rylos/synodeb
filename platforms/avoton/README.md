@@ -53,10 +53,13 @@ From the next kernel release (not yet checked on a unit):
 
 - **Model**: the platform driver `synology_nas` takes the DS415+ by the Avoton host bridge
   (`8086:1f0c`) with the SiI3132 (`1095:3132`), when the DMI name is `MohonPeak` or missing.
-- **Bays**: power on GPIO 10, 15, 16, 17 (active high), presence on GPIO 18, 28, 34, 44 (active
-  low), the SoC's legacy GPIO block (`gpio_ich`, built into the kernel with `lpc_ich`). Disks are
-  powered one at a time, 5 s apart, then 3 s before the SATA probe; hot-plug like the other
-  models; off one by one at power-off. Without this the bays stay unpowered and no disk is seen.
+- **Bays**: power on GPIO 10, 15, 16, 17 (active high), presence on GPIO 18, 28, 34 (active
+  low) for bays 1-3, the SoC's legacy GPIO block (`gpio_ich`, built into the kernel with
+  `lpc_ich`). Disks are powered one at a time, 5 s apart, then 3 s before the SATA probe;
+  hot-plug like the other models; off one by one at power-off. Without this the bays stay
+  unpowered and no disk is seen. Bay 4 has no usable presence pin: GPIO 44 read "empty" with a
+  disk in it (ctmbl, #16, 2026-11-29), so bay 4 is always powered at boot, as DSM does with all
+  its bays, and is not hot-plugged; it has no `bay4_present` attribute.
 - **Disk LEDs**: a TI LP3943 at 0x60 on the SMBus of the SoC (`i2c-i801`), output 2n green and
   2n+1 orange of bay n+1, wired active low; GPIO 49 enables them. Driver
   `leds-synology-lp3943` (`syno:green:diskN`, `syno:orange:diskN`), driven by synohwd.
@@ -71,6 +74,12 @@ From the next kernel release (not yet checked on a unit):
   from it at boot (UTC). Scheduled power-on: its wake alarm (`rtcwake -d rtc0`), and synohwd
   tells the microcontroller at power-off.
 - **USB**: no VBUS switch, the ports are always powered.
+- **NIC PHYs**: held in reset while GPIO 53 is low. `gpio-ich` cannot read back output levels on
+  Avoton and starts its cache of them at zero, so the first output write in GPIO bank 32-63 (the
+  disk LED enable, GPIO 49) pulled GPIO 53 low too: igb then found no PHY on either port
+  (`probe with driver igb failed with error -2`, ctmbl, #16, kernel 6.18.65-16). The platform
+  driver now resets the PHYs before that write, as DSM does before loading igb (GPIO 53 low for
+  500 ms, then high), and keeps the line so it stays high.
 
 ## Boot flash (DOM)
 

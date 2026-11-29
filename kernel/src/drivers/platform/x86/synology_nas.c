@@ -17,8 +17,11 @@
  * not pass the EFI tables there is no DMI at all): it is told by the Avoton
  * host bridge (8086:1f0c) together with its SiI3132 SATA controller
  * (1095:3132). Its GPIOs are those of the SoC's legacy block (gpio-ich,
- * "gpio_ich"): bay power 10, 15, 16, 17 (active high), presence 18, 28, 34, 44
- * (active low), fan tachometers 11 and 12, disk LED enable 49. DSM powers its
+ * "gpio_ich"): bay power 10, 15, 16, 17 (active high), presence 18, 28, 34
+ * (active low) for bays 1-3, fan tachometers 11 and 12, disk LED enable 49,
+ * NIC PHY reset 53 (active low). Bay 4 has no usable presence pin (GPIO 44
+ * reads "empty" with a disk in), so it is powered at boot like DSM powers all
+ * its bays, and not hot-plugged. DSM powers its
  * disks one at a time, 5 s apart, and waits 3 s before probing. The USB ports
  * have no VBUS switch. The disk LEDs are a TI LP3943 at 0x60 on the SMBus of
  * the SoC (i2c-i801), not described in ACPI and wired active low; the RTC is
@@ -26,6 +29,12 @@
  * microcontroller is the legacy UART at I/O 0x2F8 (ttyS1, 1.8432 MHz clock),
  * 9600 8N1, and takes the same 'C' and '1' as the other models. The two Intel
  * NICs (igb) carry a placeholder MAC address: the macs= list gives theirs.
+ * Their PHYs are held in reset while GPIO 53 is low. gpio-ich cannot read
+ * output levels back on Avoton and starts its cache of them at zero, so the
+ * first output write in GPIO bank 32-63 (the disk LED enable) would pull
+ * GPIO 53 low with it: before that write the PHYs are reset the way DSM does
+ * before loading igb (low 500 ms, then high), and the line stays requested
+ * so that the cache keeps it high.
  *
  * Implements, following the DSM 7.4 GPL kernel sources and the model.dtb of
  * the DS923+ (platform "r1000", board "Bilby"), the parts of the hardware DSM
@@ -229,11 +238,13 @@ static struct gpiod_lookup_table ds415plus_gpios = {
 		GPIO_LOOKUP_IDX(ICH_GPIO, 18, "present", 0, GPIO_ACTIVE_LOW),
 		GPIO_LOOKUP_IDX(ICH_GPIO, 28, "present", 1, GPIO_ACTIVE_LOW),
 		GPIO_LOOKUP_IDX(ICH_GPIO, 34, "present", 2, GPIO_ACTIVE_LOW),
-		GPIO_LOOKUP_IDX(ICH_GPIO, 44, "present", 3, GPIO_ACTIVE_LOW),
+		/* bay 4: GPIO 44 does not report its disk; powered at boot instead */
 		GPIO_LOOKUP_IDX(ICH_GPIO, 11, "fan-tach", 0, GPIO_ACTIVE_HIGH),
 		GPIO_LOOKUP_IDX(ICH_GPIO, 12, "fan-tach", 1, GPIO_ACTIVE_HIGH),
 		/* disk LED enable: the LP3943 LEDs stay dark while it is low */
 		GPIO_LOOKUP_IDX(ICH_GPIO, 49, "disk-led-ctrl", 0, GPIO_ACTIVE_HIGH),
+		/* the PHYs of both NICs are in reset while it is low */
+		GPIO_LOOKUP_IDX(ICH_GPIO, 53, "nic-phy-reset", 0, GPIO_ACTIVE_LOW),
 		{ }
 	},
 };
@@ -430,7 +441,8 @@ static void syno_spinup(struct syno *ds)
 					 bay + 1, present ? "disk present" : "empty");
 				continue;
 			}
-			if (!present && !power_empty_bays)
+			/* a bay without a presence pin is powered like DSM does at boot */
+			if (!present && !power_empty_bays && ds->bay[bay].present)
 				continue;
 			if (!powered_any && g > 0 && spinup_secs &&
 			    time_before(jiffies, ds->last_power_on + spinup_secs * HZ)) {
@@ -790,13 +802,16 @@ static struct attribute *syno_attrs[] = {
 	NULL
 };
 
-/* bayN_* only for the bays the model has, usb*_vbus only with a VBUS switch */
+/* bayN_* only for the bays the model has (bayN_present with a presence pin), usb*_vbus only with a VBUS switch */
 static umode_t syno_attr_visible(struct kobject *kobj, struct attribute *attr, int n)
 {
 	struct syno *ds = dev_get_drvdata(kobj_to_dev(kobj));
 
 	if (!strncmp(attr->name, "bay", 3) && attr->name[3] - '1' >= ds->nbays)
 		return 0;
+	if (!strncmp(attr->name, "bay", 3) && strstr(attr->name, "_present") &&
+	    !ds->bay[attr->name[3] - '1'].present)
+		return 0;		/* no presence pin (DS415+ bay 4) */
 	if (!strncmp(attr->name, "usb", 3) && !ds->vbus[0] && !ds->vbus[1])
 		return 0;		/* no VBUS switch (DS415+) */
 	return attr->mode;
@@ -1131,6 +1146,7 @@ static int syno_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
 	struct device *hwmon;
+	struct gpio_desc *phy_reset;
 	struct syno *ds;
 	int i, ret;
 
@@ -1166,7 +1182,8 @@ static int syno_probe(struct platform_device *pdev)
 	for (i = 0; i < ds->nbays; i++) {
 		struct syno_bay *b = &ds->bay[i];
 
-		b->present = devm_gpiod_get_index(dev, "present", i, GPIOD_IN);
+		/* optional: DS415+ bay 4 has none */
+		b->present = devm_gpiod_get_index_optional(dev, "present", i, GPIOD_IN);
 		/* gpio-ich not bound yet (models without USB VBUS get here first) */
 		if (PTR_ERR(b->present) == -EPROBE_DEFER)
 			return dev_err_probe(dev, -EPROBE_DEFER, "waiting for %s\n",
@@ -1189,7 +1206,20 @@ static int syno_probe(struct platform_device *pdev)
 		}
 	}
 
-	/* models with a disk LED enable (DS920+): on, as DSM leaves it */
+	/*
+	 * DS415+: reset the NIC PHYs before the first output write in their GPIO
+	 * bank (see the top of this file); igb is a module and probes later.
+	 */
+	phy_reset = devm_gpiod_get_optional(dev, "nic-phy-reset", GPIOD_OUT_HIGH);
+	if (IS_ERR(phy_reset)) {
+		dev_warn(dev, "NIC PHY reset gpio: %pe\n", phy_reset);
+	} else if (phy_reset) {
+		msleep(500);
+		gpiod_set_value_cansleep(phy_reset, 0);
+		dev_info(dev, "NIC PHYs reset\n");
+	}
+
+	/* models with a disk LED enable (DS920+, DS415+): on, as DSM leaves it */
 	ds->disk_led_ctrl = devm_gpiod_get_optional(dev, "disk-led-ctrl", GPIOD_OUT_HIGH);
 	if (IS_ERR(ds->disk_led_ctrl)) {
 		dev_warn(dev, "disk LED enable gpio: %pe\n", ds->disk_led_ctrl);
