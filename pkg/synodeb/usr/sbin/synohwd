@@ -1016,7 +1016,8 @@ class Daemon:
     def write_status(self, s):
         bays = {}
         for n in sorted(BAYS):
-            bays[n] = {"present": read(f"{PLATFORM}/bay{n}_present") == "1",
+            # no bayN_present without a presence pin (DS415+ bay 4): a disk found there is present
+            bays[n] = {"present": read(f"{PLATFORM}/bay{n}_present") == "1" or bool(self.bays.get(n)),
                        "power": read(f"{PLATFORM}/bay{n}_power") == "1",
                        "device": self.bays.get(n)}
         data = {"model": PRODUCT, "time": time.strftime("%F %T"), "epoch": int(time.time()),
@@ -1085,7 +1086,7 @@ class Daemon:
         disks = bay_disks()
         for bay in sorted(BAYS):
             dev, ata = disks.get(bay, (None, None))
-            present = read(f"{PLATFORM}/bay{bay}_present") == "1"
+            present = read(f"{PLATFORM}/bay{bay}_present") == "1" or dev is not None
             st = read(f"{SYS_BLOCK}/{dev}/device/state") if dev else None
             target = led_target(present, dev, ata, st)
             if shown.get(bay) != target:

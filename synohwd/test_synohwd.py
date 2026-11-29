@@ -232,6 +232,14 @@ with tempfile.TemporaryDirectory() as d:
     shown = {}
     dm.led_step(shown, 255)
     check("led_step without ataN trigger: steady green", leds()[2], ("none", "255", "0"))
+    os.unlink(f"{m.PLATFORM}/bay2_present")                 # no presence pin (DS415+ bay 4)
+    shown = {}
+    dm.led_step(shown, 255)
+    check("led_step no presence pin, disk found", leds()[2], ("none", "255", "0"))
+    os.unlink(f"{m.PLATFORM}/bay1_present")
+    shown = {}
+    dm.led_step(shown, 255)
+    check("led_step no presence pin, no disk", leds()[1], ("none", "0", "0"))
 
 # --- synohwd send without the daemon ---
 with tempfile.TemporaryDirectory() as d:
