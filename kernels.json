@@ -1,6 +1,6 @@
 {
  "format": 1,
- "generated": "2026-11-29T18:20:24Z",
+ "generated": "2026-11-30T11:08:16Z",
  "series": {
   "longterm": {
    "branch": "6.18",
@@ -13,12 +13,27 @@
  },
  "kernels": [
   {
+   "release": "6.18.65-18-synodeb",
+   "series": "longterm",
+   "upstream": "6.18.65",
+   "package": "linux-image-6.18.65-18-synodeb",
+   "version": "6.18.65-18",
+   "published": "2026-11-30T11:08:16Z",
+   "available": true,
+   "changelog": "https://cdn.kernel.org/pub/linux/kernel/v6.x/ChangeLog-6.18.65",
+   "previous": "6.18.65-17-synodeb",
+   "changes": [
+    "kernel: DS415+ bay 4 presence back on GPIO 44, as in DSM (the 4th boot of #16 had no disk in bay 4, so GPIO 44 was right); avoton README: first installation checked on a unit (#16)"
+   ],
+   "cves": []
+  },
+  {
    "release": "7.3.6-18-synodeb",
    "series": "stable",
    "upstream": "7.3.6",
    "package": "linux-image-7.3.6-18-synodeb",
    "version": "7.3.6-18",
-   "published": "2026-11-29T18:20:24Z",
+   "published": "2026-11-29T19:02:08Z",
    "available": true,
    "changelog": "https://cdn.kernel.org/pub/linux/kernel/v7.x/ChangeLog-7.3.6",
    "previous": "7.3.6-17-synodeb",
@@ -65,7 +80,7 @@
    "package": "linux-image-6.18.65-16-synodeb",
    "version": "6.18.65-16",
    "published": "2026-11-27T10:59:49Z",
-   "available": true,
+   "available": false,
    "changelog": "https://cdn.kernel.org/pub/linux/kernel/v6.x/ChangeLog-6.18.65",
    "previous": "6.18.65-15-synodeb",
    "changes": [
@@ -142,7 +157,16 @@
    "cves": [
     "CVE-2026-99809",
     "CVE-2026-99810",
-    "CVE-2026-99811"
+    "CVE-2026-99811",
+    "CVE-2026-99812",
+    "CVE-2026-99813",
+    "CVE-2026-99814",
+    "CVE-2026-99815",
+    "CVE-2026-99816",
+    "CVE-2026-99817",
+    "CVE-2026-99818",
+    "CVE-2026-99819",
+    "CVE-2026-99821"
    ]
   },
   {
@@ -189,7 +213,16 @@
     "CVE-2026-99756",
     "CVE-2026-99809",
     "CVE-2026-99810",
-    "CVE-2026-99811"
+    "CVE-2026-99811",
+    "CVE-2026-99812",
+    "CVE-2026-99813",
+    "CVE-2026-99814",
+    "CVE-2026-99815",
+    "CVE-2026-99816",
+    "CVE-2026-99817",
+    "CVE-2026-99818",
+    "CVE-2026-99819",
+    "CVE-2026-99821"
    ]
   },
   {
@@ -669,7 +702,8 @@
     "CVE-2026-99794",
     "CVE-2026-99795",
     "CVE-2026-99796",
-    "CVE-2026-99797"
+    "CVE-2026-99797",
+    "CVE-2026-99820"
    ]
   },
   {
@@ -729,7 +763,8 @@
     "CVE-2026-99805",
     "CVE-2026-99806",
     "CVE-2026-99807",
-    "CVE-2026-99808"
+    "CVE-2026-99808",
+    "CVE-2026-99820"
    ]
   },
   {
@@ -2246,6 +2281,16 @@
   "CVE-2026-99808": "Bluetooth: L2CAP: Use default TxWindow for zero socket option",
   "CVE-2026-99809": "vfio/platform: prevent read-only region mappings from becoming writable",
   "CVE-2026-99810": "vfio/fsl-mc: prevent read-only region mappings from becoming writable",
-  "CVE-2026-99811": "vfio/cdx: prevent read-only region mappings from becoming writable"
+  "CVE-2026-99811": "vfio/cdx: prevent read-only region mappings from becoming writable",
+  "CVE-2026-99812": "fs/ntfs3: fix slab-out-of-bounds write in attr_insert_range()",
+  "CVE-2026-99813": "fs/ntfs3: check INDEX_ROOT resident size before use in ntfs_read_mft()",
+  "CVE-2026-99814": "fs/ntfs3: validate $SDH entry size in ntfs_insert_security",
+  "CVE-2026-99815": "fs/ntfs3: validate EA entry layout against ef->size in ntfs_read_ea",
+  "CVE-2026-99816": "fs/ntfs3: take run_lock when freeing offs_folio in ni_decompress_file",
+  "CVE-2026-99817": "fs/ntfs3: zero frame pages on read error",
+  "CVE-2026-99818": "fs/ntfs3: do not mark frame pages uptodate on read error",
+  "CVE-2026-99819": "ntfs3: fix out-of-bounds read in ntfs_read_mft()",
+  "CVE-2026-99820": "ocfs2: fix array out of bound access in __ocfs2_find_path()",
+  "CVE-2026-99821": "ceph: fix off-by-one NUL termination in decode_encrypted_symlink()"
  }
 }
