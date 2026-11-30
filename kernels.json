@@ -1,6 +1,6 @@
 {
  "format": 1,
- "generated": "2026-11-30T11:08:16Z",
+ "generated": "2026-11-30T11:58:39Z",
  "series": {
   "longterm": {
    "branch": "6.18",
@@ -13,12 +13,27 @@
  },
  "kernels": [
   {
+   "release": "7.3.6-19-synodeb",
+   "series": "stable",
+   "upstream": "7.3.6",
+   "package": "linux-image-7.3.6-19-synodeb",
+   "version": "7.3.6-19",
+   "published": "2026-11-30T11:58:39Z",
+   "available": true,
+   "changelog": "https://cdn.kernel.org/pub/linux/kernel/v7.x/ChangeLog-7.3.6",
+   "previous": "7.3.6-18-synodeb",
+   "changes": [
+    "kernel: DS415+ bay 4 presence back on GPIO 44, as in DSM (the 4th boot of #16 had no disk in bay 4, so GPIO 44 was right); avoton README: first installation checked on a unit (#16)"
+   ],
+   "cves": []
+  },
+  {
    "release": "6.18.65-18-synodeb",
    "series": "longterm",
    "upstream": "6.18.65",
    "package": "linux-image-6.18.65-18-synodeb",
    "version": "6.18.65-18",
-   "published": "2026-11-30T11:08:16Z",
+   "published": "2026-11-30T11:58:39Z",
    "available": true,
    "changelog": "https://cdn.kernel.org/pub/linux/kernel/v6.x/ChangeLog-6.18.65",
    "previous": "6.18.65-17-synodeb",
@@ -64,7 +79,7 @@
    "package": "linux-image-7.3.6-17-synodeb",
    "version": "7.3.6-17",
    "published": "2026-11-27T11:35:55Z",
-   "available": true,
+   "available": false,
    "changelog": "https://cdn.kernel.org/pub/linux/kernel/v7.x/ChangeLog-7.3.6",
    "previous": "7.3.6-16-synodeb",
    "changes": [
