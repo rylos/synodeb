@@ -49,17 +49,17 @@ measured on a unit (under DSM 7.1.1) or inferred.
 
 ## What the synodeb kernel and synohwd do on the DS415+
 
-From the next kernel release (not yet checked on a unit):
+Since kernel 6.18.65-17 / 7.3.6-18 and synodeb 4.15. Checked on a unit (ctmbl, #16, 2026-11-30):
+installation with `synodeb-setup.sh install --experimental`, Debian booting from the disks, network,
+disks in bays 1-3, disk LEDs, and back to DSM with `synodeb-dom default dsm`. The rest below is
+not checked yet.
 
 - **Model**: the platform driver `synology_nas` takes the DS415+ by the Avoton host bridge
   (`8086:1f0c`) with the SiI3132 (`1095:3132`), when the DMI name is `MohonPeak` or missing.
-- **Bays**: power on GPIO 10, 15, 16, 17 (active high), presence on GPIO 18, 28, 34 (active
-  low) for bays 1-3, the SoC's legacy GPIO block (`gpio_ich`, built into the kernel with
-  `lpc_ich`). Disks are powered one at a time, 5 s apart, then 3 s before the SATA probe;
-  hot-plug like the other models; off one by one at power-off. Without this the bays stay
-  unpowered and no disk is seen. Bay 4 has no usable presence pin: GPIO 44 read "empty" with a
-  disk in it (ctmbl, #16, 2026-11-29), so bay 4 is always powered at boot, as DSM does with all
-  its bays, and is not hot-plugged; it has no `bay4_present` attribute.
+- **Bays**: power on GPIO 10, 15, 16, 17 (active high), presence on GPIO 18, 28, 34, 44 (active
+  low), the SoC's legacy GPIO block (`gpio_ich`, built into the kernel with `lpc_ich`). Disks are
+  powered one at a time, 5 s apart, then 3 s before the SATA probe; hot-plug like the other
+  models; off one by one at power-off. Without this the bays stay unpowered and no disk is seen.
 - **Disk LEDs**: a TI LP3943 at 0x60 on the SMBus of the SoC (`i2c-i801`), output 2n green and
   2n+1 orange of bay n+1, wired active low; GPIO 49 enables them. Driver
   `leds-synology-lp3943` (`syno:green:diskN`, `syno:orange:diskN`), driven by synohwd.
@@ -128,9 +128,9 @@ measured: if it holds, a USB-UART adapter on the console header reaches the menu
 always pick a DSM entry. GRUB drops characters typed faster than about 60 ms apart; the BIOS
 prints nothing usable before GRUB.
 
-Open: the first boot with `synodeb-setup.sh install --experimental`. The DSM entries stay on
-the DOM, and once the installer runs it makes SYNOLOGY_2 the default again (any reboot before
-the end brings DSM back). If the boot loader cannot load the installer files, it goes to its
+The first installation with `synodeb-setup.sh install --experimental` went through on
+2026-11-30 (#16). The DSM entries stay on the DOM, and once the installer runs it makes
+SYNOLOGY_2 the default again (any reboot before the end brings DSM back). If the boot loader cannot load the installer files, it goes to its
 `fallback` entry, SYNOLOGY_1 (Synology's own setting). If it loads them but the kernel never
 starts, the unit keeps booting the INSTALLER entry: DSM then comes back through the boot
 loader menu on the serial console (see above), or by writing the DOM backup from another
@@ -138,7 +138,7 @@ system.
 
 ## Not done yet
 
-- everything above still has to be checked on a unit (the first boots, #16, reached the
-  installer but saw no disk: the bays were not powered);
+- still to check on a unit: a disk in bay 4 and hot-plug, fans and fan failure, power LED,
+  buzzer, power-off and scheduled power-on;
 - front LED dimming (no table for this model);
 - `pwrctl_pin=N0754` on the DSM command line (power control of expansion units): not used.
