@@ -18,6 +18,9 @@ The kernel (see [kernel](kernel.md)) adds to the kernel.org release:
 - read-only mounting of btrfs volumes written by DSM;
 - longterm only: md superblocks written by newer kernels are accepted.
 
+That is the **direct** boot method. The optional **stage1** method puts a small synodeb kernel and
+initramfs on the DOM instead, which start the installed kernel with kexec ([stage1](stage1.md)).
+
 `synohwd` (Python) talks to the front-panel microcontroller: fans, LEDs, buttons, beeper,
 power-on settings.
 
@@ -57,6 +60,11 @@ tests/run-test-setup.sh DOM.img     # synodeb-setup.sh against a copy of a DOM i
 tests/test-dom.sh DOM.img           # synodeb-dom (sync, setup, default, trial) against one
 tools/build-backport.sh nut         # build/out/backports: a sid package rebuilt for trixie
 ```
+
+`tests/test-stage1.sh DOM.img` runs `synodeb-dom` with `BOOT_METHOD=stage1` against a copy of a DOM image
+(with a stub `mkinitramfs`), `tests/test-stage1-boot.sh` runs the stage-1 initramfs script against a fake
+root, and `tests/vm/stage1-qemu.sh` boots the stage-1 initramfs with the published kernel under QEMU
+(`DOCKER_CONTEXT=<name>` picks the Docker host).
 
 The apt repository also carries packages rebuilt from Debian sid when trixie's version lacks
 something the NAS needs: NUT 2.8.5 (`2.8.5-1~synodeb13+1`), whose drivers know UPS models that
