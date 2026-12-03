@@ -31,14 +31,28 @@ S=$R/boot/stage2
 say() { echo "synodeb stage1: $*"; }
 BOOTMNT=
 umount_boot() { [ -z "$BOOTMNT" ] || { umount "$BOOTMNT" 2>/dev/null || true; BOOTMNT=; }; }
+# remount MP read-write or read-only. Without busybox the initramfs has the klibc mount, which needs the
+# device, the type and the mount point: they are read from /proc/mounts
+remount() { # rw|ro mountpoint
+    while read -r d m t _; do
+        [ "$m" = "$2" ] && { mount -t "$t" -o "remount,$1" "$d" "$2"; return; }
+    done < /proc/mounts
+    return 1
+}
 
 # a separate /boot (not in the root file system): the file system of /etc/fstab, mounted read-only
 if [ ! -d "$S" ] || ! [ -f "$S/stage2.conf" ]; then
-    spec=$(awk '$1 !~ /^#/ && $2 == "/boot" { print $1; exit }' "$R/etc/fstab" 2>/dev/null) || true
+    # shell only: the initramfs may have no busybox, and klibc has no awk or head
+    spec=
+    while read -r f1 f2 _; do
+        case "$f1" in ''|\#*) continue ;; esac
+        [ "$f2" = /boot ] && { spec=$f1; break; }
+    done < "$R/etc/fstab" 2>/dev/null || true
     if [ -n "$spec" ]; then
         case "$spec" in UUID=*|LABEL=*|PARTUUID=*|PARTLABEL=*) dev=$(blkid -l -t "$spec" -o device 2>/dev/null) || dev= ;; *) dev=$spec ;; esac
         mkdir -p "$R/boot"
-        if [ -n "$dev" ] && mount -o ro "$dev" "$R/boot" 2>/dev/null; then BOOTMNT=$R/boot; fi
+        fst=; [ -z "$dev" ] || fst=$(blkid -o value -s TYPE "$dev" 2>/dev/null) || fst=
+        if [ -n "$fst" ] && mount -t "$fst" -o ro "$dev" "$R/boot" 2>/dev/null; then BOOTMNT=$R/boot; fi
     fi
 fi
 [ -f "$S/stage2.conf" ] || { say "no $S/stage2.conf: booting this kernel"; umount_boot; exit 0; }
@@ -49,16 +63,16 @@ if [ -n "$BOOTMNT" ]; then BASE=$R/boot; else BASE=$R; fi
 KERNEL='' INITRD='' CMDLINE='' KERNEL_OLD='' INITRD_OLD=''
 # shellcheck disable=SC1091
 . "$S/stage2.conf"
-dflt=$(head -n 1 "$S/default" 2>/dev/null) || dflt=
-trial=$(head -n 1 "$S/trial" 2>/dev/null) || trial=
+dflt=; [ -f "$S/default" ] && read -r dflt < "$S/default"
+trial=; [ -f "$S/trial" ] && read -r trial < "$S/trial"
 
 # write a file in /boot/stage2 on the disk: remount read-write for it, read-only again after
 s2_write() { # file content
     if [ -n "$BOOTMNT" ]; then mp=$BOOTMNT; else mp=$R; fi
-    [ -n "${SYNODEB_TEST_NOREMOUNT:-}" ] || mount -o remount,rw "$mp" 2>/dev/null || return 1
+    [ -n "${SYNODEB_TEST_NOREMOUNT:-}" ] || remount rw "$mp" 2>/dev/null || return 1
     printf '%s\n' "$2" > "$S/$1.tmp" && mv -f "$S/$1.tmp" "$S/$1"; rc=$?
     sync
-    [ -n "${SYNODEB_TEST_NOREMOUNT:-}" ] || mount -o remount,ro "$mp" 2>/dev/null || true
+    [ -n "${SYNODEB_TEST_NOREMOUNT:-}" ] || remount ro "$mp" 2>/dev/null || true
     return $rc
 }
 
@@ -67,9 +81,9 @@ s2_write() { # file content
 cancel_trial() {
     [ -n "${trialboot:-}" ] || return 0
     if [ -n "$BOOTMNT" ]; then mp=$BOOTMNT; else mp=$R; fi
-    [ -n "${SYNODEB_TEST_NOREMOUNT:-}" ] || mount -o remount,rw "$mp" 2>/dev/null || return 0
+    [ -n "${SYNODEB_TEST_NOREMOUNT:-}" ] || remount rw "$mp" 2>/dev/null || return 0
     rm -f "$S/trial"; sync
-    [ -n "${SYNODEB_TEST_NOREMOUNT:-}" ] || mount -o remount,ro "$mp" 2>/dev/null || true
+    [ -n "${SYNODEB_TEST_NOREMOUNT:-}" ] || remount ro "$mp" 2>/dev/null || true
     say "kernel trial cancelled"
 }
 
