@@ -21,6 +21,9 @@ check() { # name tree expected-model
 # DS920+ by its DMI name
 dmi "$T/ds920" "DS920+"; pci "$T/ds920" 0000:00:00.0 8086 31f0
 check "DMI name" "$T/ds920" "DS920+"
+# DS918+ by its DMI name
+dmi "$T/ds918" "DS918+"; pci "$T/ds918" 0000:00:00.0 8086 5af0
+check "DMI name DS918+" "$T/ds918" "DS918+"
 # DS415+: placeholder DMI name, Avoton host bridge and SiI3132
 dmi "$T/ds415" MohonPeak; pci "$T/ds415" 0000:00:00.0 8086 1f0c; pci "$T/ds415" 0000:01:00.0 1095 3132
 check "MohonPeak + PCI" "$T/ds415" "DS415+"

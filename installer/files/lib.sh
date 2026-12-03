@@ -11,7 +11,8 @@ LOG=/var/log/synodeb-installer.log
 log() { echo "synodeb: $*" >> $LOG; logger -t synodeb -- "$*" 2>/dev/null || true; }
 
 # --- front-panel microcontroller (uP), 9600 8N1: on r1000 (DS923+) the UART at MMIO
-# 0xFEDCA000, on geminilake (DS920+) LPSS UART 0, PCI 00:18.0, on avoton (DS415+) ttyS1,
+# 0xFEDCA000, on geminilake (DS920+) LPSS UART 0, PCI 00:18.0 (8086:31bc), on apollolake
+# (DS918+) LPSS UART 1, PCI 00:18.1 (8086:5abe), on avoton (DS415+) ttyS1,
 # I/O 0x2f8 (MohonPeak board: by its DMI name, or by its Avoton host bridge 8086:1f0c when the
 # boot loader leaves the kernel without DMI) ---
 up_dev() {
@@ -23,11 +24,13 @@ up_dev() {
     for t in /sys/class/tty/ttyS*; do
         b=$(tr a-f A-F < "$t/iomem_base" 2>/dev/null)
         [ "$b" = 0XFEDCA000 ] && { echo "/dev/${t##*/}"; return 0; }
-        case "$(readlink -f "$t/device" 2>/dev/null)" in
-        */0000:00:18.0/*)
-            [ "$(cat /sys/bus/pci/devices/0000:00:18.0/vendor 2>/dev/null)" = 0x8086 ] &&
-                { echo "/dev/${t##*/}"; return 0; } ;;
-        esac
+        for f in 0000:00:18.0:0x31bc 0000:00:18.1:0x5abe; do
+            case "$(readlink -f "$t/device" 2>/dev/null)" in
+            */${f%:*}/*)
+                [ "$(cat /sys/bus/pci/devices/${f%:*}/vendor /sys/bus/pci/devices/${f%:*}/device 2>/dev/null | tr '\n' :)" = "0x8086:${f##*:}:" ] &&
+                    { echo "/dev/${t##*/}"; return 0; } ;;
+            esac
+        done
     done
     return 1
 }

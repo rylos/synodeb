@@ -1,0 +1,64 @@
+# Platform apollolake (Intel Celeron J3455, Apollo Lake)
+
+Model: DS918+ (wip: `synodeb-setup.sh install --experimental`). Board file: `boards/ds918plus.conf`.
+
+Not yet checked on a unit: everything below comes from DSM 7.3.2 for the DS918+ (its
+`synobios`, kernel command line, `scemd.xml`, `led_brightness.xml` and `synoinfo.conf`) and from
+two hardware reports in #15 (DSM 7.3.2, BIOS M.034).
+
+## Hardware
+
+- **SoC GPIOs**: four communities, ACPI INT3452 UID 1-4: north (`INT3452:00`, 78 lines),
+  northwest (`:01`, 77), west (`:02`, 47), southwest (`:03`). DSM numbers its pins across them
+  in that order (north 0-77, northwest 78-154, west 155-201), so its 179, 176 and 175 are west
+  lines 24, 21 and 20 (pads ISH_GPIO_8, 5 and 4). Measured: the four chips and their ranges
+  under DSM (#15).
+- **Bays**: power on north GPIO 21, 20, 19, 9 (bays 1-4, active high); presence on north 18
+  (bay 1) and west 24, 21, 20 (bays 2-4), active low. DSM powers the disks one at a time: 3 s
+  after each one, 5 s before the next (no spin-up groups on this model).
+- **SATA**: bays 1-2 on ports 0-1 of a Marvell 88SE9215 (behind root port 00:13.0, its third
+  port is the eSATA), bays 3-4 on ports 0-1 of the SoC AHCI (00:12.0): DSM's
+  `sata_remap=0>2:1>3:2>0:3>1`, bays 1 and 4 checked under DSM (#15).
+- **Fans**: two, duty set on the microcontroller (`V<nn>`, as the other models); DSM's
+  `fan_fail` inputs are north GPIO 17 and 16, read as pulse tachometers, as on the DS920+.
+  Curves: `scemd.xml` DUAL_MODE_HIGH/LOW (disks, M.2, CPU), in synohwd.
+- **Disk LEDs**: TI LP3943 described in ACPI (LED3943, as on the DS920+), output 2n green and
+  2n+1 orange of bay n+1, lit when the output sinks (DSM's driver has no inverted mode for this
+  model); enable line north GPIO 14, high.
+- **Front LED brightness**: `led_brightness.xml` of DSM 7.3.2: I2C bus 1 (the SMBus of the SoC,
+  as on the DS920+), address 0x2e, register 0, levels 0x7d (off), 0x4c, 0x46, 0x40 (default).
+- **Microcontroller**: LPSS UART 1 (PCI 00:18.1, 8086:5abe; ttyS1 under DSM), 9600 8N1, the
+  same commands as the other models, 'C' before a restart and '1' before a power-off. The
+  serial console is LPSS UART 2 (00:18.2, ttyS2 under DSM, 115200 8N1). UART 0 (00:18.0) is
+  not the microcontroller on this model.
+- **RTC**: Seiko S-35390A described in ACPI (RTC35390, on LPSS I2C 0), as on the DS920+.
+- **USB VBUS**: north GPIO 13 (USB 2 port 1, USB 3 port 3) and 11 (USB 2 port 2, USB 3 port 1),
+  active high. The boot flash is on port 4 of the xHCI.
+- **Network**: two Intel I211 (igb). DSM's eth0 (LAN 1) is behind root port 00:13.3, eth1
+  behind 00:14.0 (02:00.0 and 03:00.0 with both M.2 slots empty, #15): the platform driver gives
+  them the `macs=` addresses by root port, since their bus numbers can move when an M.2 slot is
+  used.
+- **M.2**: two NVMe slots (`supportnvme`); their root ports are not known yet, so synohwd has
+  no slot map and no power limit is set for them.
+- **Boot flash**: GRUB 2 (`GRUB_VER` grub-2.x), `EFI/boot/SynoBootLoader.conf` on synoboot1.
+  The board file takes the volume ids of the DS920+ and DS923+, not yet read on a DS918+:
+  `synodeb-setup.sh` checks them and stops before writing if they differ.
+
+## Kernel
+
+`kernel/src/drivers/platform/x86/synology_nas.c`, table `ds918plus`: the GPIOs above on
+`INT3452:00` and `INT3452:02` (pinctrl-broxton, built in), disks one at a time 5 s apart, the
+RTC35390 client replaced by an s35390a one, the microcontroller bytes on LPSS UART 1 and the
+MAC addresses by root port. The LP3943 driver (`leds-synology-lp3943`) binds to LED3943 as on
+the DS920+.
+
+DSM reads the presence pins without requesting them. Under Linux a pad that the firmware
+leaves to another owner (the west pads are those of the sensor hub) cannot be requested: the
+driver then logs it and treats that bay as having no presence pin, powered at boot (as DSM
+powers all its bays) and not hot-plugged.
+
+## To check on a unit
+
+Installation over SSH, the presence pins of bays 2-4 (owned by the host or not), fan
+tachometers, LEDs and their brightness levels, the microcontroller on UART 1, RTC alarm and
+scheduled power-on, the boot flash volume ids, the M.2 root ports.

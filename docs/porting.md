@@ -48,7 +48,7 @@ adds two entries to its configuration and copies the Debian kernel and initrd ne
 The layout differs between generations, so a new model needs, besides the report, the file
 listing below. Two generations are known:
 
-| | DS920+, DS923+, DS423+, DS1522+ | Avoton (DS415+, DS2415+) |
+| | DS920+, DS923+, DS423+, DS1522+, DS918+ | Avoton (DS415+, DS2415+) |
 |---|---|---|
 | partitions | GPT or MBR, synoboot1 FAT, synoboot2 ext2 | MBR from sector 63, both FAT |
 | volume ids | the same on every unit (`DOM_FAT_ID`, `DOM_EXT_UUID`) | different per unit: left empty, checked by structure |

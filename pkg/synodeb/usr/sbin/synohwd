@@ -1,9 +1,10 @@
 #!/usr/bin/python3 -I
-"""synohwd — Synology NAS hardware daemon for Debian (DS920+, DS923+, DS423+; DS1522+, DS415+ wip).
+"""synohwd — Synology NAS hardware daemon for Debian (DS920+, DS923+, DS423+; DS1522+, DS415+, DS918+ wip).
 
 Takes over the hardware management DSM does, using the front-panel microcontroller
 (uP: on the DS923+ the AMD UART at MMIO 0xFEDCA000, AMDI0020:01; on the DS920+ LPSS
-UART 0, PCI 00:18.0; /dev/synology-up from the udev rules) and the drivers of the
+UART 0, PCI 00:18.0; on the DS918+ LPSS UART 1, PCI 00:18.1; /dev/synology-up from the
+udev rules) and the drivers of the
 synodeb kernel (synology_nas, leds-atmega1608 or leds-synology-lp3943, rtc-s35390a).
 
 uP protocol (9600 8N1, ASCII):
@@ -151,6 +152,21 @@ MODEL_FAN_TABLES = {
             "nic": FAN_TABLES["low"]["nic"], "nic_shutdown": FAN_TABLES["low"]["nic_shutdown"],
         },
     },
+    # DS918+ (scemd.xml of DSM 7.3.2): DUAL_MODE_HIGH/LOW, 90 Hz; no NIC sensor
+    "DS918+": {
+        "high": {
+            "disk": [(0, 20), (41, 30), (46, 50), (50, 70), (53, 99)], "disk_shutdown": 61,
+            "nvme": [(0, 20), (56, 50), (65, 99)], "nvme_shutdown": 70,
+            "cpu": [(0, 20), (65, 50), (70, 99)], "cpu_shutdown": 90,
+            "nic": FAN_TABLES["high"]["nic"], "nic_shutdown": FAN_TABLES["high"]["nic_shutdown"],
+        },
+        "low": {
+            "disk": [(0, 20), (46, 30), (52, 50), (55, 70), (58, 99)], "disk_shutdown": 61,
+            "nvme": [(0, 20), (56, 50), (65, 99)], "nvme_shutdown": 70,
+            "cpu": [(0, 20), (65, 50), (70, 99)], "cpu_shutdown": 90,
+            "nic": FAN_TABLES["low"]["nic"], "nic_shutdown": FAN_TABLES["low"]["nic_shutdown"],
+        },
+    },
     # DS415+ (DSM 7.1.1 scemd.xml): DUAL_MODE_HIGH/LOW, 40 Hz; no M.2 and no NIC sensor, so
     # "nvme" and "nic" are the DS923+ ones (they never have a reading there)
     "DS415+": {
@@ -179,6 +195,9 @@ MODEL_BAYS = {
     # bays 1-2 on Marvell 88SE9235 ports 1, 2 (behind 00:13.0; port 3 is the eSATA),
     # bays 3-4 on the SoC SATA 00:12.0
     "DS920+": {1: ("00:13.0", 1), 2: ("00:13.0", 2), 3: ("00:12.0", 0), 4: ("00:12.0", 1)},
+    # bays 1-2 on Marvell 88SE9215 ports 0, 1 (behind 00:13.0), bays 3-4 on the SoC SATA
+    # 00:12.0 (DSM's sata_remap; bays 1 and 4 checked under DSM, #15)
+    "DS918+": {1: ("00:13.0", 0), 2: ("00:13.0", 1), 3: ("00:12.0", 0), 4: ("00:12.0", 1)},
     # bays 1-2 on the ASMedia ASM1061 ports 0, 1 (behind 00:13.0), bays 3-4 on the SoC SATA
     "DS423+": {1: ("00:13.0", 0), 2: ("00:13.0", 1), 3: ("00:12.0", 0), 4: ("00:12.0", 1)},
     # bays 1-2 on the SoC SATA 00:18.0 (6 Gbps), bays 3-4 on ports 0, 1 of 00:17.0 (3 Gbps);
@@ -204,12 +223,15 @@ BOARD = "/usr/lib/synodeb/board"
 # address and register, the value for each level (0 = off) and the default level.
 # DS923+: level 0 checked to turn all the LEDs off, level 1 to dim all of them (2026-11-08).
 # DS920+: the same chip and values on the SMBus of the PCH, checked by eye on every level
-# (off, two dimmed levels, full; 2026-11-16). Models not listed: no dimming.
+# (off, two dimmed levels, full; 2026-11-16). DS918+: its led_brightness.xml (DSM 7.3.2, bus 1,
+# the SMBus of the SoC as on the DS920+), not checked on a unit. Models not listed: no dimming.
 MODEL_LED_DIMMER = {
     "DS923+": {"bus_of": "atmega1608", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x49, 0x3D, 0x2E), "default": 3},
     "DS920+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x49, 0x3D, 0x2E), "default": 3},
+    "DS918+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
+               "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
 }
 
 DEFAULTS = {
