@@ -41,8 +41,8 @@ two hardware reports in #15 (DSM 7.3.2, BIOS M.034).
 - **M.2**: two NVMe slots (`supportnvme`); their root ports are not known yet, so synohwd has
   no slot map and no power limit is set for them.
 - **Boot flash**: GRUB 2 (`GRUB_VER` grub-2.x), `EFI/boot/SynoBootLoader.conf` on synoboot1.
-  The board file takes the volume ids of the DS920+ and DS923+, not yet read on a DS918+:
-  `synodeb-setup.sh` checks them and stops before writing if they differ.
+  120 MiB, GPT, synoboot1 FAT 32 MiB, synoboot2 ext2 84 MiB, with the volume ids of the DS920+
+  and DS923+ (FAT 10EE-589C, ext2 45e5b07d-...): measured under DSM 7.3.2 (#15).
 
 ## Kernel
 
@@ -61,4 +61,4 @@ powers all its bays) and not hot-plugged.
 
 Installation over SSH, the presence pins of bays 2-4 (owned by the host or not), fan
 tachometers, LEDs and their brightness levels, the microcontroller on UART 1, RTC alarm and
-scheduled power-on, the boot flash volume ids, the M.2 root ports.
+scheduled power-on, the M.2 root ports.
