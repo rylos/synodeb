@@ -53,6 +53,7 @@ model_profile() { # model (from syno_hw_version)
         P1_MIN=16777216 P2_MIN=67108864
         LOADER=grub2 P2FS=ext2
         CONSOLE='console=tty0 console=uart8250,mmio32,0xfedc9000,115200n8'
+        BOOT_METHODS='direct stage1'
         ;;
     DS415+)
         MODEL=DS415+ PLATFORM=avoton TIER=wip BAYS=4
@@ -62,6 +63,7 @@ model_profile() { # model (from syno_hw_version)
         P1_MIN=16000000 P2_MIN=67108864
         LOADER=grub-legacy P2FS=vfat
         CONSOLE='console=tty0 console=ttyS0,115200n8'
+        BOOT_METHODS='direct stage1'
         ;;
     DS423+)
         MODEL=DS423+ PLATFORM=geminilake TIER=community BAYS=4
@@ -71,6 +73,7 @@ model_profile() { # model (from syno_hw_version)
         P1_MIN=16777216 P2_MIN=67108864
         LOADER=grub2 P2FS=ext2
         CONSOLE=console=tty0
+        BOOT_METHODS='direct stage1'
         ;;
     DS918+)
         MODEL=DS918+ PLATFORM=apollolake TIER=wip BAYS=4
@@ -89,6 +92,7 @@ model_profile() { # model (from syno_hw_version)
         P1_MIN=16777216 P2_MIN=67108864
         LOADER=grub2 P2FS=ext2
         CONSOLE=console=tty0
+        BOOT_METHODS='direct stage1'
         ;;
     DS923+)
         MODEL=DS923+ PLATFORM=r1000 TIER=supported BAYS=4
@@ -98,6 +102,7 @@ model_profile() { # model (from syno_hw_version)
         P1_MIN=16777216 P2_MIN=67108864
         LOADER=grub2 P2FS=ext2
         CONSOLE='console=tty0 console=uart8250,mmio32,0xfedc9000,115200n8'
+        BOOT_METHODS='direct stage1'
         ;;
     *) return 1 ;;
     esac
