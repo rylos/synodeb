@@ -20,7 +20,8 @@ its own.
 
 The stage-1 kernel is the newest installed synodeb kernel, so the driver that powers the bays and USB is
 the one the direct method uses. Its initramfs is built on the NAS by
-`mkinitramfs -d /usr/share/synodeb/stage1`. The standard initramfs-tools hooks run, so it may find the
+`mkinitramfs -d` on a copy of `/usr/share/synodeb/stage1` with the installed system's DOM trial and btrfs
+degraded-mount scripts added. The standard initramfs-tools hooks run, so it may find the
 root as the installed system's initramfs does (only an ext4 root on one disk was run).
 `scripts/local-bottom/synodeb-stage1` then mounts `/boot` if it is separate, reads
 `/boot/stage2/stage2.conf` and starts the kernel it names. If it cannot start one, the stage-1 kernel
