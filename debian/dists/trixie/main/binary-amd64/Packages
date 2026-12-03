@@ -223,26 +223,6 @@ Description: Linux kernel headers for 6.18.66-20-synodeb on amd64
  .
  This is useful for people who need to build external modules
 
-Package: linux-headers-7.3.6-19-synodeb
-Architecture: amd64
-Version: 7.3.6-19
-Priority: optional
-Section: kernel
-Source: linux-upstream
-Maintainer: synodeb <synodeb@synodeb>
-Installed-Size: 58760
-Filename: pool/main/linux-headers-7.3.6-19-synodeb_7.3.6-19_amd64.deb
-Size: 9899264
-MD5sum: 350540b281a2fc19eade2826f96914d6
-SHA1: 28eeb1e125f75708a551633b3da18e5e01b33d74
-SHA256: 1fd0e0e45246d23830f818a17da6975c294d79c16968a0984fa7cd04f3d33e17
-SHA512: 21f97f4d3d004151dbf155eda716e6d0526660827c806a53bad6ad88c1d32972e4a96a1cb39537bee2e45fd7776293d621bf7e9ef192d21457c5e9f9613118a1
-Homepage: https://www.kernel.org/
-Description: Linux kernel headers for 7.3.6-19-synodeb on amd64
- This package provides kernel header files for 7.3.6-19-synodeb on amd64
- .
- This is useful for people who need to build external modules
-
 Package: linux-headers-7.3.7-20-synodeb
 Architecture: amd64
 Version: 7.3.7-20
@@ -260,6 +240,26 @@ SHA512: 36c544104d8698a16c9599b57bf764cd716f1fdada976f4f432c2b6fddf7bd7630b26107
 Homepage: https://www.kernel.org/
 Description: Linux kernel headers for 7.3.7-20-synodeb on amd64
  This package provides kernel header files for 7.3.7-20-synodeb on amd64
+ .
+ This is useful for people who need to build external modules
+
+Package: linux-headers-7.3.7-21-synodeb
+Architecture: amd64
+Version: 7.3.7-21
+Priority: optional
+Section: kernel
+Source: linux-upstream
+Maintainer: synodeb <synodeb@synodeb>
+Installed-Size: 58776
+Filename: pool/main/linux-headers-7.3.7-21-synodeb_7.3.7-21_amd64.deb
+Size: 9901192
+MD5sum: 1e9f0a09f87b366877638cc812fe0498
+SHA1: 8d798d68c603d32086d8eb8a402f5ee0e75f1143
+SHA256: c3bf782f65e8f39d5e0a15e8cd6fd3897560cf09aecc4a71e05a43201f1efe11
+SHA512: 786cae3e7a3eb8709825482f5f2441f6087a6790a97fe7e03cdd0b4994fa6b5ea75f5b8362b4e2202018e13d602ea96f224f1e2a869c2807b5122b955d4c0c8b
+Homepage: https://www.kernel.org/
+Description: Linux kernel headers for 7.3.7-21-synodeb on amd64
+ This package provides kernel header files for 7.3.7-21-synodeb on amd64
  .
  This is useful for people who need to build external modules
 
@@ -281,17 +281,17 @@ Description: transitional package for linux-headers-synodeb-longterm
 
 Package: linux-headers-ds923-stable
 Architecture: amd64
-Version: 7.3.7-20
+Version: 7.3.7-21
 Priority: optional
 Section: oldlibs
 Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
-Depends: linux-headers-synodeb-stable (= 7.3.7-20)
-Filename: pool/main/linux-headers-ds923-stable_7.3.7-20_amd64.deb
+Depends: linux-headers-synodeb-stable (= 7.3.7-21)
+Filename: pool/main/linux-headers-ds923-stable_7.3.7-21_amd64.deb
 Size: 776
-MD5sum: 8072def9677ef6ac318f2d8dce60b477
-SHA1: e2cf7d83ac3679c275bd1fbdbbbe25cdc2fb193c
-SHA256: 20f19082b1aa2339b2c04889472cfb124058de19574efd1c26bae05babcb0983
-SHA512: 240bf7c21bc992232c0238267da0533afdc98179b4fcf99d448aa766ec97585141b634b6b3bf9d45811ffaa50d45ee7c133489e348cb3afa43896248cb3a39f0
+MD5sum: 0b4c589a212ab3a389da7d010df8a947
+SHA1: c743f960574caf9c068c9178b357d53b791d4db1
+SHA256: 48a7f12c81d755c5fe24feb2ec22731cd999fd1eea2c1e1ab4f4a5d40ddecb5d
+SHA512: d8efe313a4f55c252eef9820fff4abbf6a25f4ebb7c7ce4f4054d62f55711ff03449774a57c00238363796ca1e414aa9117a99c6b44b03fc46e229d9722c15fd
 Description: transitional package for linux-headers-synodeb-stable
  This package can be removed.
 
@@ -329,17 +329,17 @@ Description: Linux kernel for Synology NAS, synodeb (headers, longterm series)
 
 Package: linux-headers-synodeb-stable
 Architecture: amd64
-Version: 7.3.7-20
+Version: 7.3.7-21
 Priority: optional
 Section: kernel
 Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
-Depends: linux-headers-7.3.7-20-synodeb (= 7.3.7-20)
-Filename: pool/main/linux-headers-synodeb-stable_7.3.7-20_amd64.deb
-Size: 808
-MD5sum: c82f17fbcc6f94bff6ba1d96135c11b0
-SHA1: f97c88bbc661e8b4654678c2f2a0d6fe16cea18d
-SHA256: 33738b1679df1b4d949373668310bca37801e6bec12121a28c654b6e8acf6685
-SHA512: 631070ee7f813487037e34ccd7f6c3b01cd9bfb2c26192d557b0da4de546df45194218c33edbcfb1ef9998cf2a0699ce801f084b022f3f7af0bad33fb84bbe5e
+Depends: linux-headers-7.3.7-21-synodeb (= 7.3.7-21)
+Filename: pool/main/linux-headers-synodeb-stable_7.3.7-21_amd64.deb
+Size: 812
+MD5sum: 9df3e50c2030a44ce75f6f524eff9d04
+SHA1: 300b35674266994beef756d55f45dd39cd2d85a8
+SHA256: 1459e8ba00054654ec595bcd3ba4f067061c9723777e04f9ceda3ac41e65b3e3
+SHA512: 93aaf0b7d6441f2548894adc9b146726a80bef6c90ed8316bf182a0f716eab2339c2d080a3e0bc667ada862f01a9064e325b4a6771deba0cc157f7bb3fdca8dd
 Description: Linux kernel for Synology NAS, synodeb (headers, stable series)
  Depends on the latest synodeb kernel headers package of the stable series (7.3).
 
@@ -398,25 +398,6 @@ Description: Linux kernel, version 6.18.66-20-synodeb
  This package contains the Linux kernel, modules and corresponding other
  files, version: 6.18.66-20-synodeb.
 
-Package: linux-image-7.3.6-19-synodeb
-Architecture: amd64
-Version: 7.3.6-19
-Priority: optional
-Section: kernel
-Source: linux-upstream
-Maintainer: synodeb <synodeb@synodeb>
-Installed-Size: 62570
-Filename: pool/main/linux-image-7.3.6-19-synodeb_7.3.6-19_amd64.deb
-Size: 52178860
-MD5sum: bef63780cc34530e6f682be03c5c1ff5
-SHA1: a35fec55d3e67925c0c5b65fd48138008652d9f5
-SHA256: 6b818695203ef6a9b3b0a29fbf2c5d9491300893d4d09a7b72b0a5d967af27c1
-SHA512: 124b8b614ee16980693f3652e2f5fffeeff19fc9ff4d281c181580adff7e261d0fc2878a5870c39da2ddc1534716a12a6d1587d26dd1c3b2822998b71f8d6d1e
-Homepage: https://www.kernel.org/
-Description: Linux kernel, version 7.3.6-19-synodeb
- This package contains the Linux kernel, modules and corresponding other
- files, version: 7.3.6-19-synodeb.
-
 Package: linux-image-7.3.7-20-synodeb
 Architecture: amd64
 Version: 7.3.7-20
@@ -436,6 +417,25 @@ Description: Linux kernel, version 7.3.7-20-synodeb
  This package contains the Linux kernel, modules and corresponding other
  files, version: 7.3.7-20-synodeb.
 
+Package: linux-image-7.3.7-21-synodeb
+Architecture: amd64
+Version: 7.3.7-21
+Priority: optional
+Section: kernel
+Source: linux-upstream
+Maintainer: synodeb <synodeb@synodeb>
+Installed-Size: 62593
+Filename: pool/main/linux-image-7.3.7-21-synodeb_7.3.7-21_amd64.deb
+Size: 52217864
+MD5sum: 013dc0b4125ad6e6ea025f572ed81499
+SHA1: ead81633e760e9e06085c44c9d5e048e2f0c0313
+SHA256: 701a86c6edb896c6afc6f1445e719384c3886e2bc74415f82ec92a292c0ffb08
+SHA512: bce906b1a996ab5c2f59f7045e9937a475e0be39cbc21c0a88222ea0405d8f9ec50057bab9975fcb7239f49d0e7d8c2dec18946db7b159898b2b3a00f2e493c7
+Homepage: https://www.kernel.org/
+Description: Linux kernel, version 7.3.7-21-synodeb
+ This package contains the Linux kernel, modules and corresponding other
+ files, version: 7.3.7-21-synodeb.
+
 Package: linux-image-ds923-longterm
 Architecture: amd64
 Version: 6.18.66-20
@@ -454,17 +454,17 @@ Description: transitional package for linux-image-synodeb-longterm
 
 Package: linux-image-ds923-stable
 Architecture: amd64
-Version: 7.3.7-20
+Version: 7.3.7-21
 Priority: optional
 Section: oldlibs
 Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
-Depends: linux-image-synodeb-stable (= 7.3.7-20)
-Filename: pool/main/linux-image-ds923-stable_7.3.7-20_amd64.deb
+Depends: linux-image-synodeb-stable (= 7.3.7-21)
+Filename: pool/main/linux-image-ds923-stable_7.3.7-21_amd64.deb
 Size: 776
-MD5sum: 9078ff8faa38a9696906856cb5dc8235
-SHA1: 0101fa0cf2bce9132669459cdd57c8199d60750f
-SHA256: 0147aa0ea85f2fc65291f009b0cee295f09696fb7435180662002a0b07a55226
-SHA512: dd6aa3d04d19be57e6e9e2866bd6b867f4b07781346b7e834570d0adafea0fa985674e441624e5fe81fdaa42533464f33232eac337c4484d1dbef8fa8ce000bd
+MD5sum: a43016d4df3cdbb375db56f893c7baa7
+SHA1: c8129e9317b4f1fe4b9c33dadc267ab91149c068
+SHA256: 8e4b66f77d77cbda2654f3318d2c429dff7b96471c7729ad1f8f1531656df404
+SHA512: 0a007689074cc4682e2d63a2d5726e65e323168f66f227a917d5cae5d9014ef8deb428ddb995d6ca0378a37fbf6b231848757ce7fd0fb45418cfeac45a0524c6
 Description: transitional package for linux-image-synodeb-stable
  This package can be removed.
 
@@ -502,17 +502,17 @@ Description: Linux kernel for Synology NAS, synodeb (image, longterm series)
 
 Package: linux-image-synodeb-stable
 Architecture: amd64
-Version: 7.3.7-20
+Version: 7.3.7-21
 Priority: optional
 Section: kernel
 Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
-Depends: linux-image-7.3.7-20-synodeb (= 7.3.7-20)
-Filename: pool/main/linux-image-synodeb-stable_7.3.7-20_amd64.deb
+Depends: linux-image-7.3.7-21-synodeb (= 7.3.7-21)
+Filename: pool/main/linux-image-synodeb-stable_7.3.7-21_amd64.deb
 Size: 936
-MD5sum: 4518c88e3db2a5e27a2f6be4528d653f
-SHA1: 1327211b89621290b67223292267b3c8f66075bd
-SHA256: bedda9139226d9347a4efc2c9ae30d6d89f7c6d528725ee04cce492ae723e8b4
-SHA512: 27895969ab0e6c2dad59e9f7b5e8bfa3bc25c7ddb45718679d5955cbd90f51b6be1ac61d87e5b6ae99a287f5d04b5b01f7bd5201de2c421ade835550b1906fe9
+MD5sum: b870f99e13136e24489c28772cd8db4d
+SHA1: f44f0fc66937950aea47d03fd0e33f37c94fc762
+SHA256: 08e7df0159fe594c0a24a913f9b3f48527c104d0a1bca263d0724e479caef480
+SHA512: 7ee13a5ff092e2fefa65a30446c1397303067926ceb4851173a20af88e9338721acd423180da98eb8826546724bddc7447c51502af8a129900a2c268d4c3ad25
 Description: Linux kernel for Synology NAS, synodeb (image, stable series)
  Depends on the latest synodeb kernel image package of the stable series (7.3).
 
