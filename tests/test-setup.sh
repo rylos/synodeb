@@ -135,6 +135,22 @@ before=$(dom_sha)
 check "no room next to Debian: refused" "! $S install --yes ${LOCAL[*]+${LOCAL[*]}} > $T/i3.out 2>&1 && grep -q 'replace-debian' $T/i3.out && [ \"\$(dom_sha)\" = $before ]"
 check "--replace-debian" "$S install --yes --replace-debian ${LOCAL[*]+${LOCAL[*]}} >/dev/null && st && ! grep -q DEBIAN $T/st && grep -q 'INSTALLER   <- default' $T/st"
 
+# --- boot method stage1: the installer is told, status names it, backup and restore as for direct
+$S uninstall --yes >/dev/null
+check "--boot with another value refused" "! $S install --yes --boot kexec ${LOCAL[*]+${LOCAL[*]}} 2>/dev/null"
+check "install --boot stage1: the installer command line says so" "$S install --yes --network dhcp --boot stage1 ${LOCAL[*]+${LOCAL[*]}} > $T/i4.out && st && grep -q ' synodeb.boot=stage1' $T/conf"
+check "install without --boot: no synodeb.boot" "$S cancel >/dev/null && $S install --yes --network dhcp ${LOCAL[*]+${LOCAL[*]}} > $T/i5.out && st && ! grep -q 'synodeb.boot' $T/conf"
+$S uninstall --yes >/dev/null
+fake_debian 12 11 12 11
+mount "$SYNOBOOT2" $T/b && echo stage1 > $T/b/synodeb/METHOD && umount $T/b
+check "status names the stage1 method of the files on the DOM" "$S status > $T/st3 2>&1 && grep -q 'Debian boot method: stage1' $T/st3"
+S1ORIG=$(dom_sha)
+check "install next to a stage-1 Debian makes a backup" "$S install --yes --network dhcp ${LOCAL[*]+${LOCAL[*]}} > $T/i6.out && grep -q 'DOM backup:' $T/i6.out"
+B2=$(sed -n 's/^DOM backup: *//p' $T/i6.out)
+check "the backup is the DOM as it was (stage-1 pair included)" "[ \"\$(sha256sum < '$B2' | cut -c1-64)\" = $S1ORIG ]"
+$S uninstall --yes >/dev/null
+check "restore of that backup brings the stage-1 DOM back byte for byte" "$S restore '$B2' --yes > /dev/null && [ \"\$(dom_sha)\" = $S1ORIG ] && has METHOD && has vmlinuz"
+
 # --- uninstall, restore
 check uninstall "$S uninstall --yes >/dev/null"
 dd if="$SYNOBOOT1" of=$T/p1.img bs=64k 2>/dev/null
