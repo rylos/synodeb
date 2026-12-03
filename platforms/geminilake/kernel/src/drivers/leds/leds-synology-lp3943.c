@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
  * Disk LEDs of Synology NAS with a TI LP3943 LED driver (DS920+ and other
- * Gemini Lake models, DS415+).
+ * Gemini Lake models, DS918+, DS415+).
  *
  * The BIOS describes the LP3943 in ACPI as "LED3943" (on the SMBus of the
  * DS920+, address 0x60). Its 16 open-drain outputs each sink one LED; the
