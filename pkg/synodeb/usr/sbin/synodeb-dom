@@ -14,6 +14,7 @@
 #   synodeb-dom default debian|debian-old|dsm
 #   synodeb-dom boot-ok [--wait]   boot succeeded (network and ssh up): confirm a new kernel
 #   synodeb-dom status [--json]    --json: one JSON object, schema 1 (see status_json)
+#   synodeb-dom stage1-update      boot method stage1: build the stage-1 pair and copy it to the DOM
 #
 # The DOM is written only when the kernel or initrd changes (sync), by setup and by the
 # kernel trial below; a normal boot never writes it. sync never removes the DEBIAN kernel:
@@ -28,6 +29,17 @@
 # softlockup_panic and hung_task_panic off once the boot is over. A kernel that hangs before
 # its initramfs runs, without a soft lockup, is not caught: the Synology GRUB has no one-shot
 # boot entry.
+#
+# Boot method (BOOT_METHOD in /etc/default/synodeb, "direct" unless set; the board file lists the
+# methods it can use): "stage1" puts a small stage-1 pair (the synodeb kernel and an initramfs
+# that finds the root, built by stage1-update) on the DOM in place of the installed kernels, under
+# the same entries, paths and kernel trial. That pair starts the installed kernel from /boot with
+# kexec (/usr/share/synodeb/stage1/scripts/local-bottom/synodeb-stage1). sync then writes
+# /boot/stage2/ on the disks, not the DOM: stage2.conf (KERNEL, INITRD, CMDLINE of the newest
+# kernel, KERNEL_OLD and INITRD_OLD of the previous one), "default" (new or old) and the kernel
+# trial marker "trial" (armed, trying), with the same states and notifications as the DOM trial.
+# The DOM is written by setup, stage1-update and the DOM trial of a stage-1 update, never by a
+# kernel update.
 #
 # Two DOM generations: GRUB 2 syntax with synoboot2 in ext2 (DS920+, DS923+ and their
 # relatives, the same volume ids on every unit), and GRUB legacy syntax with synoboot2 in FAT
@@ -44,6 +56,14 @@ CONF=$M/EFI/boot/SynoBootLoader.conf
 TRIAL=$M/EFI/boot/synodeb-trial
 NEWCONF=/run/synodeb-dom.conf.new
 DEFAULTS=/etc/default/synodeb
+BOARD=${SYNODEB_TEST_BOARD:-/usr/lib/synodeb/board}
+BOOTK=${SYNODEB_TEST_BOOTK:-/usr/lib/synodeb/boot-kernels}
+CMDFILE=${SYNODEB_TEST_CMDLINE:-/proc/cmdline}
+STAGE1CONF=${SYNODEB_TEST_STAGE1CONF:-/usr/share/synodeb/stage1}
+MKINITRAMFS=${SYNODEB_TEST_MKINITRAMFS:-mkinitramfs}
+S1DIR=/var/lib/synodeb/stage1              # the stage-1 pair that is on the DOM (or about to be)
+S2=/boot/stage2                            # method stage1: the installed kernels the stage-1 pair starts
+METHOD=direct                              # direct or stage1 (set_method)
 NOTIFY=/usr/lib/synodeb/notify
 BEGIN='### synodeb begin'
 END='### synodeb end'
@@ -176,7 +196,18 @@ trial_state() { # none | armed | trying
     [ -f "$TRIAL" ] || { echo none; return 0; }
     case "$(head -n 1 "$TRIAL" 2>/dev/null)" in trying*) echo trying ;; *) echo armed ;; esac
 }
-running_entry() { sed -n 's/.*synodeb\.entry=\([A-Z_]*\).*/\1/p' /proc/cmdline 2>/dev/null || true; }
+# the DOM entry of this boot: synodeb.entry= on the command line; method stage1: the entry of the
+# stage-1 kernel that started this one (synodeb.stage1=, added by the stage-1 script)
+running_entry() { sed -n 's/.*synodeb\.\(entry\|stage1\)=\([A-Z_]*\).*/\2/p' "$CMDFILE" 2>/dev/null || true; }
+running_slot() { sed -n 's/.*synodeb\.stage2=\([a-z]*\).*/\1/p' "$CMDFILE" 2>/dev/null || true; }
+# BOOT_METHOD of /etc/default/synodeb; stage1 only on a board whose board file lists it
+set_method() {
+    # shellcheck source=/dev/null
+    METHOD=$(BOOT_METHOD=; [ ! -r $DEFAULTS ] || . $DEFAULTS; echo "${BOOT_METHOD:-direct}")
+    case $METHOD in direct) return 0 ;; stage1) ;; *) die "BOOT_METHOD=$METHOD in $DEFAULTS: direct or stage1" ;; esac
+    allowed=$($BOARD BOOT_METHODS 2>/dev/null) || allowed=direct
+    case " $allowed " in *" stage1 "*) ;; *) die "BOOT_METHOD=stage1 in $DEFAULTS: not available on this NAS (board file: $allowed)" ;; esac
+}
 # entries written by an older synodeb-dom: setup rewrites them (it is not run by itself, it
 # resets the default entry and the kernel trial). Before 3.4 a btrfs root in a subvolume got
 # no rootflags: that system boots only while the subvolume is the btrfs default.
@@ -185,6 +216,12 @@ outdated() {
     what=
     grep -q '^[[:space:]]*\(linux\|kernel\) /synodeb/vmlinuz .*raid=noautodetect' "$CONF" ||
         what="softlockup_panic=1 raid=noautodetect"
+    # BOOT_METHOD changed after the entries were written
+    if [ "$METHOD" = stage1 ] && ! grep -q '^[[:space:]]*\(linux\|kernel\) /synodeb/vmlinuz .*synodeb\.boot=stage1' "$CONF"; then
+        what="${what:+$what and }synodeb.boot=stage1"
+    elif [ "$METHOD" = direct ] && grep -q 'synodeb\.boot=stage1' "$CONF"; then
+        what="${what:+$what and }the direct boot method"
+    fi
     # shellcheck source=/dev/null
     if [ -z "$(ROOT=; [ ! -r $DEFAULTS ] || . $DEFAULTS; echo "$ROOT")" ] && [ -n "$(root_subvol)" ] &&
        ! grep -q '^[[:space:]]*\(linux\|kernel\) /synodeb/vmlinuz .*rootflags=' "$CONF"; then
@@ -226,6 +263,7 @@ pair() { # version suffix
     sync
 }
 ready() { # network with a global address and ssh running
+    [ -z "${SYNODEB_TEST_READY:-}" ] || return 0          # tests only
     systemctl is-active -q ssh.service ssh.socket 2>/dev/null &&
         [ -n "$(ip -o addr show scope global 2>/dev/null)" ]
 }
@@ -266,31 +304,196 @@ root_spec() {
 #  vender /vender -s    the Synology GRUB adds sn= and macs= (from the DOM) to the command
 #                       line, as for DSM: the DS920+ NICs take their MAC addresses from it
 #                       (GRUB legacy: 'vender /vender show', as in its SYNOLOGY_2 entry)
-block() {
+cmdopts() { # the kernel command line of the DEBIAN entries (root_spec first)
     # the kernel console of this model (board file); the DS923+ one if it cannot be read
-    console=$(/usr/lib/synodeb/board CONSOLE 2>/dev/null) ||
+    console=$($BOARD CONSOLE 2>/dev/null) ||
         console="console=tty0 console=uart8250,mmio32,0xfedc9000,115200n8"
     opts="root=$ROOT ro panic=30 softlockup_panic=1 raid=noautodetect $console${CMDLINE:+ $CMDLINE}"
+}
+block() {
+    cmdopts
+    # method stage1: the kernel on the DOM is the stage-1 kernel, which starts the installed one
+    bootx=; [ "$METHOD" != stage1 ] || bootx=" synodeb.boot=stage1"
     echo "$BEGIN (written by synodeb-dom setup; settings in $DEFAULTS)"
     for e in DEBIAN:vmlinuz:initrd.img DEBIAN_OLD:vmlinuz.old:initrd.img.old; do
         IFS=: read -r title k i <<EOT
 $e
 EOT
         if [ $LG = 1 ]; then
-            printf 'title %s\n\troot (hd0,1)\n\tvender /vender show\n\tkernel /synodeb/%s %s synodeb.entry=%s\n\tinitrd /synodeb/%s\n' \
-                "$title" "$k" "$opts" "$title" "$i"
+            printf 'title %s\n\troot (hd0,1)\n\tvender /vender show\n\tkernel /synodeb/%s %s synodeb.entry=%s%s\n\tinitrd /synodeb/%s\n' \
+                "$title" "$k" "$opts" "$title" "$bootx" "$i"
             continue
         fi
         cat <<EOT
 menuentry "$title" {
         search --fs-uuid --no-floppy --set=root ${P2}
         vender /vender -s
-        linux /synodeb/$k $opts synodeb.entry=$title
+        linux /synodeb/$k $opts synodeb.entry=$title$bootx
         initrd /synodeb/$i
 }
 EOT
     done
     echo "$END"
+}
+
+# ---- boot method stage1: the installed kernels, on the disks (see the header)
+# state of the kernel trial marker, as trial_state() for the DOM
+s2_trial() { # none | armed | trying
+    [ -f $S2/trial ] || { echo none; return 0; }
+    case "$(head -n 1 $S2/trial 2>/dev/null)" in trying*) echo trying ;; *) echo armed ;; esac
+}
+s2_default() { # new | old
+    case "$(head -n 1 $S2/default 2>/dev/null)" in old) echo old ;; *) echo new ;; esac
+}
+s2_sig() { # kernel initrd: size and time, what tells that the files changed
+    stat -L -c '%s:%Y' "$1" "$2" | tr '\n' '+'
+}
+# stage2.conf values as a shell word list: VERSION VERSION_OLD SIG SIG_OLD ("-" when empty)
+s2_conf() {
+    [ -f $S2/stage2.conf ] || { echo "- - - -"; return 0; }
+    ( VERSION=; VERSION_OLD=; SIG=; SIG_OLD=
+      # shellcheck source=/dev/null
+      . $S2/stage2.conf
+      echo "${VERSION:--} ${VERSION_OLD:--} ${SIG:--} ${SIG_OLD:--}" )
+}
+# sync, method stage1: /boot/stage2 from the links zz-synodeb-boot-links left in /boot
+stage2_sync() {
+    FAIL_NOTIFY="boot kernel update failed" FAIL_EVENT=dom_update_failed
+    cd /boot || die "/boot missing"
+    new=$(readlink vmlinuz 2>/dev/null | sed 's/^vmlinuz-//') || true
+    [ -n "$new" ] || die "/boot/vmlinuz is not a symlink to vmlinuz-<version>"
+    old=$(readlink vmlinuz.old 2>/dev/null | sed 's/^vmlinuz-//') || true
+    [ -n "$old" ] || old=$new
+    for f in "vmlinuz-$new" "initrd.img-$new"; do [ -f "$f" ] || die "/boot/$f missing"; done
+    [ -f "vmlinuz-$old" ] && [ -f "initrd.img-$old" ] || {
+        echo "synodeb-dom: previous kernel $old incomplete in /boot: no DEBIAN_OLD" >&2
+        old=$new; }
+    root_spec ""
+    cmdopts
+    case "$opts" in *[\"\$\`\\]*) die "the kernel command line has a quote, \$, \` or backslash: $opts" ;; esac
+    mkdir -p $S2
+    rm -f $S2/*.tmp
+    # stage2.conf paths are relative to the file system that holds stage2/: /boot is one of its own
+    # when it is a mount point
+    rel=boot/; ! mountpoint -q /boot 2>/dev/null || rel=
+    st=$(s2_trial); d=$(s2_default)
+    read -r pnew pold psig _ <<EOT
+$(s2_conf)
+EOT
+    # during a kernel trial the running kernel is not confirmed yet: the kernel already recorded as
+    # the previous one stays (it is the last one known to boot)
+    if [ "$st" != none ] && [ "$(running_slot)" = new ] && [ "$pold" != - ] &&
+       [ "$pold" != "$new" ] && [ -f "vmlinuz-$pold" ] && [ -f "initrd.img-$pold" ]; then
+        [ "$pold" = "$old" ] || echo "synodeb-dom: kernel trial in progress: DEBIAN_OLD stays $pold (not $old)" >&2
+        old=$pold
+    fi
+    nsig=$(s2_sig "vmlinuz-$new" "initrd.img-$new")
+    changed=0; [ "$pnew" = "$new" ] && [ "$psig" = "$nsig" ] || changed=1
+    hasold=0; [ "$old" = "$new" ] || hasold=1
+    {
+        echo "# written by synodeb-dom sync (boot method stage1), read by the stage-1 initramfs"
+        echo "KERNEL=${rel}vmlinuz-$new"
+        echo "INITRD=${rel}initrd.img-$new"
+        echo "CMDLINE=\"$opts\""
+        if [ $hasold = 1 ]; then
+            echo "KERNEL_OLD=${rel}vmlinuz-$old"
+            echo "INITRD_OLD=${rel}initrd.img-$old"
+        fi
+        echo "VERSION=$new"
+        echo "SIG=$nsig"
+        if [ $hasold = 1 ]; then
+            echo "VERSION_OLD=$old"
+            echo "SIG_OLD=$(s2_sig "vmlinuz-$old" "initrd.img-$old")"
+        fi
+    } | put $S2/stage2.conf
+    sync
+    if [ $hasold = 0 ] && [ "$d" = old ]; then
+        echo new | put $S2/default
+        rm -f $S2/trial
+        echo "synodeb-dom: DEBIAN_OLD is gone: DEBIAN ($new) is the default again" >&2
+        notify -p high -e dom_default_debian -v "kernel=$new" "DEBIAN is the default boot entry again" \
+            "DEBIAN_OLD was the default but holds no kernel any more: DEBIAN ($new) boots, without a fallback kernel."
+    elif [ $hasold = 0 ]; then
+        rm -f $S2/trial
+        [ $changed = 0 ] || echo "synodeb-dom: no DEBIAN_OLD: $new boots without a kernel trial" >&2
+    elif [ $changed = 1 ]; then
+        case $d in
+        new)
+            echo armed | put $S2/trial
+            echo "synodeb-dom: new kernel or initrd $new: if its first boot fails, DEBIAN_OLD ($old) starts" ;;
+        old)
+            echo "synodeb-dom: DEBIAN_OLD is the default boot entry: the new DEBIAN ($new) is not tried;" \
+                 "to try it: synodeb-dom default debian" >&2
+            notify -p normal -e kernel_not_tried -v "kernel=$new" "New kernel not tried" \
+                "DEBIAN ($new) was updated, but DEBIAN_OLD is the default boot entry (after a failed kernel trial or 'synodeb-dom default debian-old'), so it is not booted. To try it: synodeb-dom default debian && reboot" ;;
+        esac
+    fi
+    sync
+    echo "synodeb-dom: /boot/stage2: DEBIAN $new, DEBIAN_OLD $old (default: $(s2_default), trial: $(s2_trial))"
+}
+# stage1-update, first half: the stage-1 pair staged in $S1DIR with the layout of /boot (vmlinuz-<v>,
+# initrd.img-<v>, links vmlinuz, initrd.img, .old), so that the DOM copy of sync runs on it as it is
+stage1_stage() {
+    command -v "$MKINITRAMFS" >/dev/null 2>&1 || die "$MKINITRAMFS not found (package initramfs-tools)"
+    [ -d "$STAGE1CONF" ] || die "$STAGE1CONF missing: reinstall the synodeb package"
+    sel=$($BOOTK) || die "no kernel in /boot"
+    v=${sel% *}
+    [ -n "$v" ] && [ -f "/boot/vmlinuz-$v" ] || die "kernel $v missing in /boot"
+    mkdir -p $S1DIR
+    cd $S1DIR || die "$S1DIR missing"
+    rm -f ./*.tmp
+    cv=$(readlink vmlinuz 2>/dev/null | sed 's/^vmlinuz-//') || true
+    stale=0
+    for f in /etc/fstab /etc/mdadm/mdadm.conf /etc/crypttab $DEFAULTS; do
+        [ ! -f "$f" ] || [ ! -f "initrd.img-$v" ] || [ ! "$f" -nt "initrd.img-$v" ] || stale=1
+    done
+    if [ "$cv" != "$v" ] || [ ! -f "vmlinuz-$v" ] || [ ! -f "initrd.img-$v" ] || [ "${1:-}" = --rebuild ] || [ $stale = 1 ]; then
+        echo "synodeb-dom: building the stage-1 initramfs for $v"
+        $MKINITRAMFS -d "$STAGE1CONF" -o "initrd.img-$v.tmp" "$v" || { rm -f ./*.tmp; die "mkinitramfs for the stage-1 initramfs failed"; }
+        [ -s "initrd.img-$v.tmp" ] || { rm -f ./*.tmp; die "mkinitramfs wrote no initramfs"; }
+        cp "/boot/vmlinuz-$v" "vmlinuz-$v.tmp" || { rm -f ./*.tmp; die "copying /boot/vmlinuz-$v failed"; }
+        mv -f "vmlinuz-$v.tmp" "vmlinuz-$v" && mv -f "initrd.img-$v.tmp" "initrd.img-$v"
+        # the stage-1 pair that was staged becomes the previous one; a kernel that is not in /boot
+        # any more is still here: the kernel and its initrd are copies
+        if [ -n "$cv" ] && [ "$cv" != "$v" ] && [ -f "vmlinuz-$cv" ] && [ -f "initrd.img-$cv" ]; then
+            ln -sfn "vmlinuz-$cv" vmlinuz.old; ln -sfn "initrd.img-$cv" initrd.img.old
+        fi
+        ln -sfn "vmlinuz-$v" vmlinuz; ln -sfn "initrd.img-$v" initrd.img
+        [ -e vmlinuz.old ] || { ln -sfn "vmlinuz-$v" vmlinuz.old; ln -sfn "initrd.img-$v" initrd.img.old; }
+        keep=" $v $(readlink vmlinuz.old | sed 's/^vmlinuz-//') "
+        for f in vmlinuz-* initrd.img-*; do
+            case "$keep" in *" ${f#*-} "*) ;; *) rm -f "$f" ;; esac
+        done
+    fi
+    ls -la $S1DIR
+}
+s2_confirm() { # boot-ok, method stage1: confirm the installed kernel
+    slot=$(running_slot)
+    [ -n "$slot" ] || return 0                      # not started by the stage-1 script
+    [ "$(s2_trial)" = trying ] || return 0          # nothing to confirm (armed: the trial is at the next boot)
+    case $slot in
+    new)
+        rm -f $S2/trial; sync
+        echo "synodeb-dom: new kernel $(uname -r) confirmed" ;;
+    old)
+        echo old | put $S2/default
+        rm -f $S2/trial; sync
+        echo "synodeb-dom: the new kernel did not boot, running $(uname -r) (old);" \
+             "DEBIAN_OLD stays the default (retry with: synodeb-dom default debian)" >&2
+        notify -p high -e kernel_boot_failed -v "running=$(uname -r)" "New kernel failed to boot" \
+            "The boot fell back to DEBIAN_OLD ($(uname -r)), which stays the default: newer kernels are installed as DEBIAN but not booted until: synodeb-dom default debian" ;;
+    esac
+}
+s2_json() { # the "stage2" member of status --json: null, or an object
+    [ "$METHOD" = stage1 ] || { printf null; return 0; }
+    read -r v vo _ _ <<EOT
+$(s2_conf)
+EOT
+    [ "$v" != - ] || v=; [ "$vo" != - ] || vo=
+    printf '{"default":%s,"trial":%s,"kernels":{"DEBIAN":%s,"DEBIAN_OLD":%s}}' \
+        "$(js "$(s2_default)")" "$(js "$(s2_trial)")" \
+        "$([ -n "$v" ] && printf '{"release":%s}' "$(js "$v")" || printf null)" \
+        "$([ -n "$vo" ] && printf '{"release":%s}' "$(js "$vo")" || printf null)"
 }
 
 # JSON string, or null when empty
@@ -313,7 +516,9 @@ jkernel() { # VERSION file -> {"release": ..., "version": ...} or null
 #   trial (none|armed|trying), running (entry of this boot: DEBIAN, DEBIAN_OLD or null),
 #   running_kernel (uname -r), cmdline (DEBIAN, without what the Synology GRUB adds),
 #   outdated (message or null), kernels.DEBIAN / kernels.DEBIAN_OLD ({release, version} or
-#   null), dom_free_kb (synoboot2)
+#   null), dom_free_kb (synoboot2), method (direct or stage1), stage2 (null; method stage1:
+#   default new|old, trial, kernels.DEBIAN / kernels.DEBIAN_OLD of /boot/stage2; with that method
+#   the other fields describe the stage-1 pair on the DOM)
 status_json() {
     withmount 1 ro
     # shellcheck disable=SC2046  # titles have no blanks
@@ -339,7 +544,8 @@ status_json() {
         "$entries" "$(js "$title")" "${def:-null}" "$fallback" "$(js "$trial")"
     printf '"running":%s,"running_kernel":%s,"cmdline":%s,"outdated":%s,' \
         "$(js "$(running_entry)")" "$(js "$(uname -r)")" "$(js "$cmdline")" "$(js "$msg")"
-    printf '"kernels":{"DEBIAN":%s,"DEBIAN_OLD":%s},"dom_free_kb":%s}\n' "$k1" "$k2" "${free:-null}"
+    printf '"kernels":{"DEBIAN":%s,"DEBIAN_OLD":%s},"dom_free_kb":%s,' "$k1" "$k2" "${free:-null}"
+    printf '"method":%s,"stage2":%s}\n' "$(js "$METHOD")" "$(s2_json)"
 }
 
 cmd=${1:-status}
@@ -348,10 +554,25 @@ cmd=${1:-status}
 esac
 # boot-ok --wait takes the lock only once the network is up: apt (sync) is not held up
 [ "$cmd" = boot-ok ] || lock
+case $cmd in sync|stage1-update|setup|default|boot-ok|status) set_method ;; esac
 
 case "$cmd" in
-sync)
+sync|stage1-update)
     FAIL_NOTIFY="DOM update failed" FAIL_EVENT=dom_update_failed
+    # method stage1: sync is the installed kernels on the disks; the DOM pair is stage1-update's
+    if [ "$cmd" = sync ] && [ "$METHOD" = stage1 ]; then
+        if [ "${2:-}" = --root ]; then
+            echo "synodeb-dom: boot method stage1: the kernels are read from the root itself, nothing to copy for --root" >&2
+            exit 0
+        fi
+        stage2_sync
+        exit 0
+    fi
+    if [ "$cmd" = stage1-update ]; then
+        [ "$METHOD" = stage1 ] || die "BOOT_METHOD is not stage1 in $DEFAULTS"
+        [ "${2:-}" != --root ] || die "stage1-update: no --root"
+        stage1_stage "${2:-}"
+    fi
     # --root DIR: a root filesystem that is not running yet (a snapshot about to replace /)
     R=
     if [ "${2:-}" = --root ]; then
@@ -361,6 +582,7 @@ sync)
         [ "$R" != / ] || R=
     fi
     B=$R/boot
+    [ "$cmd" != stage1-update ] || B=$S1DIR
     cd "$B" || die "$B missing"
     # the links zz-synodeb-boot-links left in that /boot: the kernels it chose when it ran
     new=$(readlink vmlinuz 2>/dev/null | sed 's/^vmlinuz-//') || true
@@ -454,6 +676,8 @@ sync)
     fi
     kv() { pv=$(dpkg-query --admindir="$R/var/lib/dpkg" -W -f='${Version}' "linux-image-$1" 2>/dev/null || true); echo "$1${pv:+ $pv}"; }
     kv "$new" | put $S/VERSION
+    # what kind of pair is on the DOM (synodeb-setup.sh status shows it)
+    if [ "$cmd" = stage1-update ]; then echo stage1 | put $S/METHOD; else rm -f $S/METHOD; fi
     hasold=0
     if [ -f $S/vmlinuz.old ]; then hasold=1; kv "$old" | put $S/VERSION.old; else rm -f $S/VERSION.old; fi
     sync
@@ -524,6 +748,11 @@ sync)
 setup)
     [ "${2:-}" != --root ] || [ -n "${3:-}" ] || die "usage: synodeb-dom setup [--root SPEC]"
     root_spec "${3:-}"
+    if [ "$METHOD" = stage1 ]; then
+        withmount 2 ro
+        [ "$(cat $M/synodeb/METHOD 2>/dev/null)" = stage1 ] || { unmount; die "the DOM has no stage-1 pair: run 'synodeb-dom stage1-update' first"; }
+        unmount
+    fi
     withmount 1
     [ -f "$CONF" ] || die "$CONF missing"
     [ -n "$(cur_default)" ] || die "unexpected $CONF (no default entry line)"
@@ -553,6 +782,26 @@ default)
     debian) t=DEBIAN ;; debian-old) t=DEBIAN_OLD ;; dsm) t=SYNOLOGY_2 ;;
     *) echo "usage: synodeb-dom default debian|debian-old|dsm" >&2; exit 2 ;;
     esac
+    if [ "$METHOD" = stage1 ] && [ $t != SYNOLOGY_2 ]; then
+        # the installed kernel: new or old on the disks; the DOM keeps starting the stage-1 pair
+        [ $t = DEBIAN ] || grep -q '^KERNEL_OLD=' $S2/stage2.conf 2>/dev/null ||
+            die "no previous kernel on record in $S2/stage2.conf"
+        case $t in DEBIAN) echo new ;; *) echo old ;; esac | put $S2/default
+        rm -f $S2/trial; sync
+        if [ $t = DEBIAN_OLD ]; then
+            echo "synodeb-dom: the previous kernel (DEBIAN_OLD) is the default"
+            exit 0
+        fi
+        # the DOM is written only if its default entry is not the stage-1 pair, or a DOM trial is marked
+        withmount 1 ro
+        cur=$(default_title); ts=$(trial_state)
+        unmount
+        if [ "$cur" = DEBIAN ] && [ "$ts" = none ]; then
+            echo "synodeb-dom: the newest kernel (DEBIAN) is the default"
+            exit 0
+        fi
+        t=DEBIAN
+    fi
     withmount 1
     set_default $t
     rm -f "$TRIAL"            # explicit choice: no kernel trial in progress
@@ -570,6 +819,7 @@ boot-ok)
     done
     relax_panics
     lock
+    [ "$METHOD" != stage1 ] || s2_confirm
     entry_now=$(running_entry)
     withmount 1 ro
     st=$(trial_state)
@@ -614,11 +864,22 @@ status)
     ! outdated || echo "note: $OUTDATED_MSG"
     unmount
     withmount 2 ro
+    [ "$METHOD" = direct ] || echo "boot method: $METHOD (the DOM holds the stage-1 pair)"
     echo "DEBIAN:     $(cat $M/synodeb/VERSION 2>/dev/null || echo '?')"
     [ ! -f $M/synodeb/vmlinuz.old ] || echo "DEBIAN_OLD: $(cat $M/synodeb/VERSION.old 2>/dev/null || echo '?')"
     ls -la $M/synodeb 2>/dev/null || true
     df -h $M | tail -1
     unmount
+    if [ "$METHOD" = stage1 ]; then
+        read -r v vo _ _ <<EOT
+$(s2_conf)
+EOT
+        echo "installed kernels (/boot/stage2): new $v, old $vo; default: $(s2_default)"
+        case $(s2_trial) in
+        armed) echo "kernel trial armed: if the next boot of the new kernel fails, the old one starts" ;;
+        trying) echo "kernel trial in progress: the old kernel starts if the new one fails" ;;
+        esac
+    fi
     ;;
-*) sed -n '2,17p' "$0"; exit 2 ;;
+*) sed -n '2,19p' "$0"; exit 2 ;;
 esac
