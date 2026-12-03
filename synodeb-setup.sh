@@ -33,9 +33,9 @@ umask 022
 VERSION=1
 BASE_URL=https://rylos.github.io/synodeb
 # installer files of this version of the script (updated by tools/publish.sh)
-INSTALLER_DIR=installer/6.18.65-18-synodeb
-SHA_VMLINUZ=6b00a0446c181ff70691100f670d281748afee401adb24c3236afc9605960325
-SHA_INSTALLER=7ae4348fc74ea7d489bd605ccb72b30b0e4e1ee7ca214df1c8fb9be9580d2ce3
+INSTALLER_DIR=installer/6.18.66-20-synodeb
+SHA_VMLINUZ=032956cdc8d6830a68512341ae3d24391cf8bec9e8561c609e26f25f5f5b0a80
+SHA_INSTALLER=4938a4c0525f4569613908e2fa36b51bf058b97e5a30cd70764f0e7a3a040de2
 
 P1=${SYNOBOOT1:-/dev/synoboot1}      # overridable for tests only
 P2=${SYNOBOOT2:-/dev/synoboot2}
@@ -72,6 +72,15 @@ model_profile() { # model (from syno_hw_version)
         LOADER=grub2 P2FS=ext2
         CONSOLE=console=tty0
         ;;
+    DS918+)
+        MODEL=DS918+ PLATFORM=apollolake TIER=wip BAYS=4
+        FAT_ID='9c 58 ee 10' FAT_ID_TXT=10EE-589C
+        EXT_UUID='45 e5 b0 7d 47 83 48 67 a3 69 f9 9c 0c d1 e6 10'
+        P2UUID=45e5b07d-4783-4867-a369-f99c0cd1e610
+        P1_MIN=16777216 P2_MIN=67108864
+        LOADER=grub2 P2FS=ext2
+        CONSOLE=console=tty0
+        ;;
     DS920+)
         MODEL=DS920+ PLATFORM=geminilake TIER=supported BAYS=4
         FAT_ID='9c 58 ee 10' FAT_ID_TXT=10EE-589C
@@ -98,7 +107,7 @@ models_of_tier() { # tier
     case "$1" in
     supported) echo 'DS920+ DS923+' ;;
     community) echo DS423+ ;;
-    wip) echo 'DS1522+ DS415+' ;;
+    wip) echo 'DS1522+ DS415+ DS918+' ;;
     esac
 }
 ### boards end
