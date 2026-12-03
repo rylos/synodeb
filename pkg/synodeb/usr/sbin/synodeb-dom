@@ -61,6 +61,7 @@ BOARD=${SYNODEB_TEST_BOARD:-/usr/lib/synodeb/board}
 BOOTK=${SYNODEB_TEST_BOOTK:-/usr/lib/synodeb/boot-kernels}
 CMDFILE=${SYNODEB_TEST_CMDLINE:-/proc/cmdline}
 STAGE1CONF=${SYNODEB_TEST_STAGE1CONF:-/usr/share/synodeb/stage1}
+INITCONF=${SYNODEB_TEST_INITCONF:-/etc/initramfs-tools}   # the installed system's initramfs-tools configuration
 MKINITRAMFS=${SYNODEB_TEST_MKINITRAMFS:-mkinitramfs}
 S1DIR=/var/lib/synodeb/stage1              # the stage-1 pair that is on the DOM (or about to be)
 S2=/boot/stage2                            # method stage1: the installed kernels the stage-1 pair starts
@@ -432,6 +433,21 @@ EOT
     sync
     echo "synodeb-dom: /boot/stage2: DEBIAN $new, DEBIAN_OLD $old (default: $(s2_default), trial: $(s2_trial))"
 }
+# The configuration directory for mkinitramfs -d: the stage-1 directory plus the scripts of the installed
+# system that the stage-1 initramfs must run. mkinitramfs works out the run order (scripts/*/ORDER) from the
+# scripts in its configuration directory and in /usr/share/initramfs-tools, never from files a hook copies
+# into the initramfs, so a script that is only copied by a hook is in the initramfs but is never run.
+stage1_conf() {
+    S1CONF=/var/lib/synodeb/stage1-conf
+    rm -rf "$S1CONF"; mkdir -p "$S1CONF"
+    cp -a "$STAGE1CONF"/. "$S1CONF"/ || die "copying $STAGE1CONF failed"
+    for sc in local-premount/synodeb-degraded init-premount/synodeb-trial; do
+        [ -f "$INITCONF/scripts/$sc" ] || continue
+        mkdir -p "$S1CONF/scripts/${sc%/*}"
+        cp -p "$INITCONF/scripts/$sc" "$S1CONF/scripts/${sc%/*}/" || die "copying $sc failed"
+    done
+}
+
 # stage1-update, first half: the stage-1 pair staged in $S1DIR with the layout of /boot (vmlinuz-<v>,
 # initrd.img-<v>, links vmlinuz, initrd.img, .old), so that the DOM copy of sync runs on it as it is
 stage1_stage() {
@@ -450,7 +466,8 @@ stage1_stage() {
     done
     if [ "$cv" != "$v" ] || [ ! -f "vmlinuz-$v" ] || [ ! -f "initrd.img-$v" ] || [ "${1:-}" = --rebuild ] || [ $stale = 1 ]; then
         echo "synodeb-dom: building the stage-1 initramfs for $v"
-        $MKINITRAMFS -d "$STAGE1CONF" -o "initrd.img-$v.tmp" "$v" || { rm -f ./*.tmp; die "mkinitramfs for the stage-1 initramfs failed"; }
+        stage1_conf
+        $MKINITRAMFS -d "$S1CONF" -o "initrd.img-$v.tmp" "$v" || { rm -f ./*.tmp; die "mkinitramfs for the stage-1 initramfs failed"; }
         [ -s "initrd.img-$v.tmp" ] || { rm -f ./*.tmp; die "mkinitramfs wrote no initramfs"; }
         cp "/boot/vmlinuz-$v" "vmlinuz-$v.tmp" || { rm -f ./*.tmp; die "copying /boot/vmlinuz-$v failed"; }
         mv -f "vmlinuz-$v.tmp" "vmlinuz-$v" && mv -f "initrd.img-$v.tmp" "initrd.img-$v"
