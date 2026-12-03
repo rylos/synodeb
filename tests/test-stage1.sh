@@ -50,10 +50,16 @@ cat > /tmp/bin/mkinitramfs <<'EOT'
 # stub: mkinitramfs -d CONFDIR -o OUT VERSION
 [ "$1" = -d ] && [ "$3" = -o ] || exit 2
 echo "$*" >> /tmp/mkinitramfs.log
+( cd "$2" && find . -type f -perm -u+x | sort ) > /tmp/mkinitramfs.conf.list
 head -c 3M /dev/urandom > "$4"
 EOT
 chmod +x /tmp/bin/mkinitramfs
 export SYNODEB_TEST_MKINITRAMFS=/tmp/bin/mkinitramfs
+# scripts of the installed system that the stage-1 initramfs must run
+mkdir -p /tmp/initconf/scripts/init-premount /tmp/initconf/scripts/local-premount
+printf '#!/bin/sh\n' > /tmp/initconf/scripts/init-premount/synodeb-trial; printf '#!/bin/sh\n' > /tmp/initconf/scripts/local-premount/synodeb-degraded
+chmod +x /tmp/initconf/scripts/*/synodeb-*
+export SYNODEB_TEST_INITCONF=/tmp/initconf
 echo "UUID=1234 / ext4 defaults 0 1" > /etc/fstab
 echo 'BOOT_METHOD="stage1"' > /etc/default/synodeb
 kernel 6.18.1-1-synodeb; kernel 6.18.2-2-synodeb
@@ -65,7 +71,8 @@ check "BOOT_METHOD=other refused" "cp /etc/default/synodeb /tmp/df.good; echo BO
 
 before=$(dom_sums)
 export PATH=/tmp/bin:$PATH
-check "stage1-update builds the stage-1 initramfs (mkinitramfs -d the stage-1 directory) and the DOM gets the pair" "$D stage1-update > /tmp/u.out 2>&1 && grep -q -e '-d $W/usr/share/synodeb/stage1 -o initrd.img-6.18.2-2-synodeb.tmp 6.18.2-2-synodeb' /tmp/mkinitramfs.log && p2 && cmp -s /tmp/l/vmlinuz /boot/vmlinuz-6.18.2-2-synodeb && cmp -s /tmp/l/initrd.img /var/lib/synodeb/stage1/initrd.img-6.18.2-2-synodeb && [ \"\$(cat /tmp/l/METHOD)\" = stage1 ]"
+check "stage1-update builds the stage-1 initramfs (mkinitramfs -d the stage-1 directory) and the DOM gets the pair" "$D stage1-update > /tmp/u.out 2>&1 && grep -q -e '-d /var/lib/synodeb/stage1-conf -o initrd.img-6.18.2-2-synodeb.tmp 6.18.2-2-synodeb' /tmp/mkinitramfs.log && p2 && cmp -s /tmp/l/vmlinuz /boot/vmlinuz-6.18.2-2-synodeb && cmp -s /tmp/l/initrd.img /var/lib/synodeb/stage1/initrd.img-6.18.2-2-synodeb && [ \"\$(cat /tmp/l/METHOD)\" = stage1 ]"
+check "the configuration directory of mkinitramfs has the stage-1 files and the scripts of the installed system (only scripts found there get a run order)" "grep -q '^./hooks/synodeb-stage1\$' /tmp/mkinitramfs.conf.list && grep -q '^./scripts/local-bottom/synodeb-stage1\$' /tmp/mkinitramfs.conf.list && grep -q '^./scripts/init-premount/synodeb-trial\$' /tmp/mkinitramfs.conf.list && grep -q '^./scripts/local-premount/synodeb-degraded\$' /tmp/mkinitramfs.conf.list"
 check "one stage-1 pair at first (DEBIAN_OLD is the same kernel, no DOM trial armed)" "conf && [ ! -s /tmp/trial ] && [ ! -f /tmp/l/vmlinuz.old ]"
 check "sync writes /boot/stage2/stage2.conf, nothing to the DOM" "$D sync > /tmp/s.out 2>&1 && [ -f /boot/stage2/stage2.conf ] && p2 && [ ! -f /tmp/l/vmlinuz.old ]"
 check "stage2.conf is the contract: KERNEL, INITRD, CMDLINE name files (relative to the file system root)" "( . /boot/stage2/stage2.conf; [ -f /\$KERNEL ] && [ -f /\$INITRD ] && cmp -s /\$KERNEL /boot/vmlinuz-6.18.2-2-synodeb && case \"\$CMDLINE\" in 'root=UUID=1234 ro panic=30 softlockup_panic=1 raid=noautodetect console='*) true ;; *) false ;; esac && [ \"\${KERNEL_OLD:-}\" = boot/vmlinuz-6.18.1-1-synodeb ] )"

@@ -39,10 +39,18 @@ mkdir -p /out
 echo "== 2. mkinitramfs -d /usr/share/synodeb/stage1"
 # MODULES=dep reads the device of / : in a container that is an overlay file system and mkinitramfs
 # stops ("workaround is MODULES=most"); tried first, then with MODULES=most (what the VM below uses)
+# the configuration directory is made by synodeb-dom's own stage1_conf (the stage-1 directory plus the scripts of
+# the installed system), which is what mkinitramfs -d gets on a NAS
+die() { echo "$*"; exit 1; }
+# shellcheck disable=SC2034  # used by stage1_conf
+STAGE1CONF=/usr/share/synodeb/stage1 INITCONF=/etc/initramfs-tools
+eval "$(sed -n '/^stage1_conf() {/,/^}/p' /usr/sbin/synodeb-dom)"
+if declare -F stage1_conf > /dev/null; then stage1_conf
+else echo "-- no stage1_conf in synodeb-dom: mkinitramfs -d gets the stage-1 directory as it is"; S1CONF=$STAGE1CONF; fi
 set +e
-mkinitramfs -d /usr/share/synodeb/stage1 -o /out/stage1-initrd.dep "$V" 2>&1 | tail -4
+mkinitramfs -d "$S1CONF" -o /out/stage1-initrd.dep "$V" 2>&1 | tail -4
 echo "MODULES=dep in this container: mkinitramfs rc=${PIPESTATUS[0]}"
-cp -a /usr/share/synodeb/stage1 /tmp/s1
+cp -a "$S1CONF" /tmp/s1
 sed -i 's/^MODULES=dep/MODULES=most/' /tmp/s1/initramfs.conf
 mkinitramfs -d /tmp/s1 -o /out/stage1-initrd.vm "$V" 2>&1 | tail -4
 echo "MODULES=most: mkinitramfs rc=${PIPESTATUS[0]}"
@@ -55,6 +63,14 @@ ls -l /boot/initrd.img-"$V"
 lsinitramfs /boot/initrd.img-"$V" | grep -c . | sed 's/^/files in it: /'
 lsinitramfs /out/stage1-initrd.vm | grep -c . | sed 's/^/files in the stage-1 one: /'
 
+echo "-- run order of init-premount in the stage-1 initramfs (scripts/init-premount/ORDER)"
+rc5=0
+order_has() { # INITRD SCRIPT: the script is in the run order of its directory
+    rm -rf /tmp/unpack; mkdir /tmp/unpack; unmkinitramfs "$1" /tmp/unpack
+    o=$(find /tmp/unpack -path '*scripts/init-premount/ORDER' | head -1); echo "ORDER file: ${o:-none}"; cat "${o:-/dev/null}"
+    grep -q "$2" "${o:-/dev/null}"
+}
+if order_has /out/stage1-initrd.vm synodeb-trial; then echo "ok: init-premount ORDER lists synodeb-trial"; else echo "FAIL: init-premount ORDER does not list synodeb-trial: the DOM trial of the stage-1 pair never runs"; rc5=1; fi
 echo "== 3. QEMU"
 # /out/stage1-initrd.vm: the stage-1 initramfs of step 2 (MODULES=most: the VM has other hardware)
 tiny() { # OUT BEHAVIOUR: an initramfs that says which kernel it is and then powers off or crashes
@@ -112,7 +128,7 @@ grep STAGE2-BOOTED /out/qemu-direct.log; echo "-- wall time (TCG, relative only)
 
 echo "== 4. no busybox in the stage-1 initramfs (klibc tools only), /boot on a disk of its own"
 # BUSYBOX=n: mkinitramfs uses klibc even though busybox-static is installed here (a NAS may have none)
-cp -a /usr/share/synodeb/stage1 /tmp/s1nb
+cp -a "$S1CONF" /tmp/s1nb
 sed -i 's/^MODULES=dep/MODULES=most/' /tmp/s1nb/initramfs.conf; echo "BUSYBOX=n" >> /tmp/s1nb/initramfs.conf
 mkinitramfs -d /tmp/s1nb -o /out/stage1-initrd.nobb "$V" 2>&1 | tail -4
 nbb=$(lsinitramfs /out/stage1-initrd.nobb | grep -c -E '(^|/)busybox$' || true)
@@ -147,4 +163,5 @@ check "no busybox: the next boot started the old kernel" 'STAGE2-BOOTED kernel=.
 echo "== 4 result: $([ $rc4 = 0 ] && echo PASS || echo FAIL)"
 echo "== serial logs"
 for f in ok crash lockdown direct nobb-ok nobb-crash nobb-crash2; do echo "----- qemu-$f.log"; cat /out/qemu-$f.log; done
-exit $rc4
+[ $rc5 = 0 ] || echo "== ORDER check FAILED"
+exit $((rc4 + rc5))
