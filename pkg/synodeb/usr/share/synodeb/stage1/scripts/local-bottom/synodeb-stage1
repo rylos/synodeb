@@ -1,0 +1,124 @@
+#!/bin/sh
+# synodeb stage-1: the root is mounted (read-only, as for any boot); instead of switching to it, start the
+# kernel the installed system chose (/boot/stage2/stage2.conf, written by synodeb-dom sync) with kexec.
+# Boot method stage1 only (synodeb.boot=stage1 on the command line); any other boot ignores this.
+#
+# /boot/stage2/ (the file system that holds it, or /boot of the root file system):
+#   stage2.conf  KERNEL=, INITRD=, CMDLINE= for the new kernel (paths relative to that file system's
+#                root, the stage2.conf contract); KERNEL_OLD=, INITRD_OLD= for the previous one (new
+#                keys: a loader that does not know them ignores them)
+#   default      "old" while the previous kernel is the default (else the new one)
+#   trial        absent, "armed" (a new kernel is to be tried) or "trying" (this is its first boot)
+#
+# Kernel trial, as init-premount/synodeb-trial does it for the DOM: armed -> mark "trying" and start the
+# new kernel; "trying" found at boot -> the previous boot did not confirm (synodeb-boot-ok removes the
+# marker): the previous kernel becomes the default and starts. A hang or panic reboots (panic=30 on the
+# command line) into this script again.
+#
+# Never makes the boot fail: if nothing can be started, it returns and this stage-1 kernel boots the
+# root itself. The marker and default are written to the disks, never to the DOM.
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0 ;; esac
+. /scripts/functions
+
+# SYNODEB_TEST_*: tests only (a fake root, a recording kexec, no remount)
+CMDFILE=${SYNODEB_TEST_CMDLINE:-/proc/cmdline}
+KEXEC=${SYNODEB_TEST_KEXEC:-kexec}
+case " $(cat "$CMDFILE") " in *" synodeb.boot=stage1 "*) ;; *) exit 0 ;; esac
+R=${rootmnt:-/root}
+S=$R/boot/stage2
+say() { echo "synodeb stage1: $*"; }
+BOOTMNT=
+umount_boot() { [ -z "$BOOTMNT" ] || { umount "$BOOTMNT" 2>/dev/null || true; BOOTMNT=; }; }
+
+# a separate /boot (not in the root file system): the file system of /etc/fstab, mounted read-only
+if [ ! -d "$S" ] || ! [ -f "$S/stage2.conf" ]; then
+    spec=$(awk '$1 !~ /^#/ && $2 == "/boot" { print $1; exit }' "$R/etc/fstab" 2>/dev/null) || true
+    if [ -n "$spec" ]; then
+        case "$spec" in UUID=*|LABEL=*|PARTUUID=*|PARTLABEL=*) dev=$(blkid -l -t "$spec" -o device 2>/dev/null) || dev= ;; *) dev=$spec ;; esac
+        mkdir -p "$R/boot"
+        if [ -n "$dev" ] && mount -o ro "$dev" "$R/boot" 2>/dev/null; then BOOTMNT=$R/boot; fi
+    fi
+fi
+[ -f "$S/stage2.conf" ] || { say "no $S/stage2.conf: booting this kernel"; umount_boot; exit 0; }
+# stage2.conf paths are relative to the file system that holds stage2/
+if [ -n "$BOOTMNT" ]; then BASE=$R/boot; else BASE=$R; fi
+
+# the state is read before anything is written
+KERNEL='' INITRD='' CMDLINE='' KERNEL_OLD='' INITRD_OLD=''
+# shellcheck disable=SC1091
+. "$S/stage2.conf"
+dflt=$(head -n 1 "$S/default" 2>/dev/null) || dflt=
+trial=$(head -n 1 "$S/trial" 2>/dev/null) || trial=
+
+# write a file in /boot/stage2 on the disk: remount read-write for it, read-only again after
+s2_write() { # file content
+    if [ -n "$BOOTMNT" ]; then mp=$BOOTMNT; else mp=$R; fi
+    [ -n "${SYNODEB_TEST_NOREMOUNT:-}" ] || mount -o remount,rw "$mp" 2>/dev/null || return 1
+    printf '%s\n' "$2" > "$S/$1.tmp" && mv -f "$S/$1.tmp" "$S/$1"; rc=$?
+    sync
+    [ -n "${SYNODEB_TEST_NOREMOUNT:-}" ] || mount -o remount,ro "$mp" 2>/dev/null || true
+    return $rc
+}
+
+slot=new
+case "$trial" in
+trying*)
+    say "the previous boot of the new kernel was not confirmed: the previous kernel is the default"
+    s2_write default old || say "could not write $S/default"
+    slot=old ;;
+armed*)
+    if [ "$dflt" = old ]; then
+        slot=old
+    elif s2_write trial trying; then
+        say "new kernel on trial: the previous one starts if this boot is not confirmed"
+        trialboot=1
+    else
+        say "could not arm the kernel trial: starting the new kernel without one"
+    fi ;;
+*) [ "$dflt" = old ] && slot=old ;;
+esac
+if [ $slot = old ] && { [ -z "$KERNEL_OLD" ] || [ -z "$INITRD_OLD" ]; }; then
+    say "no previous kernel on record: starting the new one"
+    slot=new
+fi
+if [ $slot = old ]; then K=$KERNEL_OLD I=$INITRD_OLD; else K=$KERNEL I=$INITRD; fi
+[ -f "$BASE/$K" ] && [ -f "$BASE/$I" ] || {
+    say "$slot kernel files missing ($K, $I): booting this kernel"; umount_boot; exit 0; }
+
+# the Synology boot loader adds macs= and sn= to its command line (vender): the next kernel needs them
+# (the NIC addresses of some models); the DOM entry the boot came from goes along for synodeb-dom boot-ok
+extra=
+for w in $(cat "$CMDFILE"); do
+    case "$w" in
+    macs=*|sn=*) extra="$extra $w" ;;
+    synodeb.entry=*) extra="$extra synodeb.stage1=${w#synodeb.entry=}" ;;
+    esac
+done
+cmd="$CMDLINE$extra synodeb.stage2=$slot${trialboot:+ hung_task_panic=1}"
+
+# kexec_file_load first: the kernel checks the image against its keys when it is locked down (Secure
+# Boot, lockdown=) and hands the next kernel the EFI tables itself. A refusal for lack of a valid
+# signature is final (the older kexec_load is refused under lockdown too, and would hide the reason);
+# any other refusal: the kexec_load system call.
+say "starting $slot kernel $K"
+err=$($KEXEC -s -l "$BASE/$K" --initrd="$BASE/$I" --command-line="$cmd" 2>&1) && loaded=1 || loaded=0
+if [ $loaded = 0 ]; then
+    [ -z "$err" ] || echo "$err"
+    case "$err" in
+    *"not permitted"*|*"Required key not available"*|*"Key was rejected"*)
+        say "kexec_file_load refused the kernel (lockdown or signature): not retrying with kexec_load" ;;
+    *)
+        say "kexec_file_load failed, trying kexec_load"
+        $KEXEC -c -l "$BASE/$K" --initrd="$BASE/$I" --command-line="$cmd" && loaded=1 ;;
+    esac
+fi
+if [ $loaded = 1 ]; then
+    umount_boot
+    $KEXEC -e
+    say "kexec -e returned"
+fi
+say "could not start $K: booting this kernel"
+umount_boot
+exit 0
