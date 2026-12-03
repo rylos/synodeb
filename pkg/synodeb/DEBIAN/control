@@ -6,7 +6,7 @@ Depends: linux-image-synodeb-longterm | linux-image-synodeb-stable | linux-image
 Conflicts: systemd-boot
 Breaks: synology-ds923 (<< 4.0~)
 Replaces: synology-ds923 (<< 4.0~)
-Recommends: nut-server, nut-client, nftables, smartmontools, lm-sensors, mdadm, lvm2, cryptsetup-bin, btrfs-progs, zstd, curl, msmtp, unattended-upgrades
+Recommends: kexec-tools, nut-server, nut-client, nftables, smartmontools, lm-sensors, mdadm, lvm2, cryptsetup-bin, btrfs-progs, zstd, curl, msmtp, unattended-upgrades
 Section: admin
 Priority: optional
 Homepage: https://github.com/rylos/synodeb
