@@ -62,6 +62,17 @@ s2_write() { # file content
     return $rc
 }
 
+# a trial that was armed here but whose kernel could not be started is no trial: this boot is the stage-1
+# kernel's own, which boot-ok cannot confirm
+cancel_trial() {
+    [ -n "${trialboot:-}" ] || return 0
+    if [ -n "$BOOTMNT" ]; then mp=$BOOTMNT; else mp=$R; fi
+    [ -n "${SYNODEB_TEST_NOREMOUNT:-}" ] || mount -o remount,rw "$mp" 2>/dev/null || return 0
+    rm -f "$S/trial"; sync
+    [ -n "${SYNODEB_TEST_NOREMOUNT:-}" ] || mount -o remount,ro "$mp" 2>/dev/null || true
+    say "kernel trial cancelled"
+}
+
 slot=new
 case "$trial" in
 trying*)
@@ -85,7 +96,7 @@ if [ $slot = old ] && { [ -z "$KERNEL_OLD" ] || [ -z "$INITRD_OLD" ]; }; then
 fi
 if [ $slot = old ]; then K=$KERNEL_OLD I=$INITRD_OLD; else K=$KERNEL I=$INITRD; fi
 [ -f "$BASE/$K" ] && [ -f "$BASE/$I" ] || {
-    say "$slot kernel files missing ($K, $I): booting this kernel"; umount_boot; exit 0; }
+    say "$slot kernel files missing ($K, $I): booting this kernel"; cancel_trial; umount_boot; exit 0; }
 
 # the Synology boot loader adds macs= and sn= to its command line (vender): the next kernel needs them
 # (the NIC addresses of some models); the DOM entry the boot came from goes along for synodeb-dom boot-ok
@@ -120,5 +131,6 @@ if [ $loaded = 1 ]; then
     say "kexec -e returned"
 fi
 say "could not start $K: booting this kernel"
+cancel_trial
 umount_boot
 exit 0
