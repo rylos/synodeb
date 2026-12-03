@@ -18,11 +18,12 @@ log_success_msg() { :; }
 log_warning_msg() { :; }
 EOT
 sed "s#^\. /scripts/functions#. $T/scripts-functions#" "$SCRIPT" > "$T/script.sh"
-# a recording kexec: -s (kexec_file_load) and -c (kexec_load) can be made to fail with a message
+# a recording kexec: -s (kexec_file_load) and -c (kexec_load) can be made to fail with a message; -e ends the script
 cat > "$T/kexec" <<'EOT'
 #!/bin/sh
 echo "$*" >> "$KEXEC_LOG"
 case "$1" in
+-e) kill -TERM $PPID; exit 0 ;;   # kexec -e does not return: it ends the script
 -s) [ -z "${FAIL_S:-}" ] || { echo "kexec_file_load failed: $FAIL_S" >&2; exit 1; } ;;
 -c) [ -z "${FAIL_C:-}" ] || { echo "kexec_load failed: $FAIL_C" >&2; exit 1; } ;;
 esac
@@ -46,8 +47,9 @@ EOT
     echo "root=UUID=1234 ro synodeb.entry=DEBIAN synodeb.boot=stage1 macs=001132aabbcc sn=SN123" > "$T/cmdline"
 }
 run() { # extra environment: variables on the command line; output in $T/out
-    env rootmnt="$T/root" SYNODEB_TEST_CMDLINE="$T/cmdline" SYNODEB_TEST_KEXEC="$T/kexec" KEXEC_LOG="$T/kexec.log" \
-        SYNODEB_TEST_NOREMOUNT=1 "$@" sh "$T/script.sh" > "$T/out" 2>&1
+    # (the script runs under a wrapper shell: bash would report it ended by the stub's kexec -e)
+    ( env rootmnt="$T/root" SYNODEB_TEST_CMDLINE="$T/cmdline" SYNODEB_TEST_KEXEC="$T/kexec" KEXEC_LOG="$T/kexec.log" \
+        SYNODEB_TEST_NOREMOUNT=1 "$@" sh -c 'sh "$1"; exit $?' sh "$T/script.sh" > "$T/out" 2>&1 ) 2>/dev/null
 }
 loads() { grep -c -e '^-s -l' -e '^-c -l' "$T/kexec.log"; }
 last() { grep -e '^-s -l' -e '^-c -l' "$T/kexec.log" | tail -n 1; }
@@ -55,7 +57,7 @@ st() { cat "$T/root/boot/stage2/$1" 2>/dev/null; }
 
 new_root
 run; rc=$?
-check "no trial: the new kernel, kexec_file_load, then kexec -e" "[ $rc = 0 ] && [ \$(loads) = 1 ] && last | grep -q -- '^-s -l .*/boot/vmlinuz-6.18.2 --initrd=.*/boot/initrd.img-6.18.2 ' && tail -n 1 $T/kexec.log | grep -qx -- '-e'"
+check "no trial: the new kernel, kexec_file_load, then kexec -e (which ends the script)" "[ $rc = 143 ] && [ \$(loads) = 1 ] && last | grep -q -- '^-s -l .*/boot/vmlinuz-6.18.2 --initrd=.*/boot/initrd.img-6.18.2 ' && tail -n 1 $T/kexec.log | grep -qx -- '-e'"
 check "command line: the stored one, synodeb.stage1 (the DOM entry), synodeb.stage2=new, macs= and sn= of the loader" "last | grep -q -- 'root=UUID=1234 ro panic=30 softlockup_panic=1 raid=noautodetect console=tty0 synodeb.stage1=DEBIAN macs=001132aabbcc sn=SN123 synodeb.stage2=new$'"
 check "the stage-1 only words (synodeb.boot, synodeb.entry) are not passed on" "! last | grep -q -e 'synodeb.boot' -e 'synodeb.entry'"
 
@@ -76,6 +78,9 @@ new_root; echo trying > "$T/root/boot/stage2/trial"; rm -f "$T/root/boot/stage2/
 run
 check "trying but no previous kernel on record: the new one starts" "last | grep -q 'vmlinuz-6.18.2'"
 
+new_root; echo armed > "$T/root/boot/stage2/trial"; rm "$T/root/boot/vmlinuz-6.18.2"
+run; rc=$?
+check "armed trial but the kernel file is missing: the trial is cancelled (nothing was tried)" "[ ! -f $T/root/boot/stage2/trial ]"
 new_root; rm "$T/root/boot/vmlinuz-6.18.2"
 run; rc=$?
 check "kernel file missing: nothing loaded, the script returns 0 (this kernel boots the root)" "[ $rc = 0 ] && [ \$(loads) = 0 ] && grep -q 'files missing' $T/out"
@@ -86,9 +91,12 @@ check "kexec_file_load refused for lockdown or signature: no kexec_load retry, r
 new_root
 run FAIL_S="Exec format error"
 check "kexec_file_load fails otherwise: kexec_load is tried and its kernel starts" "grep -q '^-c -l' $T/kexec.log && tail -n 1 $T/kexec.log | grep -qx -- '-e'"
-new_root
+new_root; echo armed > "$T/root/boot/stage2/trial"
 run FAIL_S="Exec format error" FAIL_C="Invalid argument"
-check "both fail: returns 0, no kexec -e" "! grep -qx -- '-e' $T/kexec.log && grep -q 'booting this kernel' $T/out"
+check "both fail: returns 0, no kexec -e, the trial armed for this boot is cancelled" "! grep -qx -- '-e' $T/kexec.log && grep -q 'booting this kernel' $T/out && [ ! -f $T/root/boot/stage2/trial ]"
+new_root; echo armed > "$T/root/boot/stage2/trial"
+run FAIL_S="Operation not permitted"
+check "refused for lockdown with a trial armed: trial cancelled, the stage-1 kernel boots the root" "[ ! -f $T/root/boot/stage2/trial ] && grep -q 'kernel trial cancelled' $T/out"
 
 new_root; echo "root=UUID=1234 ro" > "$T/cmdline"
 run
