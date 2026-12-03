@@ -10,6 +10,8 @@ case "$1" in prereqs) prereqs; exit 0 ;; esac
 
 [ -x /usr/sbin/kexec ] || { echo "E: synodeb stage1: /usr/sbin/kexec missing: install kexec-tools" >&2; exit 1; }
 copy_exec /usr/sbin/kexec /sbin
+# rm for the kernel trial (cancel_trial): klibc has none, and busybox may not be installed
+copy_exec /usr/bin/rm /bin
 # the scripts of the installed system: the btrfs degraded mount and the kernel trial of the DOM
 # (the stage-1 pair is on trial itself after stage1-update); copied before the cleanup below,
 # which removes the degraded one for a root that is not btrfs
