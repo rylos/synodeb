@@ -8,6 +8,9 @@
 #   3. QEMU, the stage-1 kernel and initramfs started as the DOM's GRUB would (-kernel, -initrd), a root
 #      disk with /boot/stage2 made by synodeb-dom sync: new kernel starts (trial), a new kernel that
 #      panics falls back to the old one at the next boot, lockdown=integrity refuses the kexec
+#   4. the same without busybox in the stage-1 initramfs (klibc tools only, as on a NAS without busybox) and
+#      with /boot on a disk of its own: the new kernel starts, the trial is written to that disk, a new kernel
+#      that panics falls back. Exits 1 if that case fails.
 # It does not test Secure Boot firmware (no OVMF) or a signed kernel.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -90,6 +93,7 @@ qemu() { # IMAGE EXTRA-APPEND LOG [kernel-initrd]: the stage-1 kernel and initra
         -kernel /boot/vmlinuz-$V -initrd "${4:-/out/stage1-initrd.vm}" \
         -append "root=UUID=11111111-2222-3333-4444-555555555555 ro console=ttyS0,115200n8 panic=2 softlockup_panic=1 synodeb.entry=DEBIAN synodeb.boot=stage1 macs=001132000001 sn=TESTSN $2" \
         -drive file="$1",if=none,id=d0,format=raw -device ahci,id=ahci -device ide-hd,drive=d0,bus=ahci.0 \
+        ${QBOOT:+-drive file="$QBOOT",if=none,id=d1,format=raw -device ide-hd,drive=d1,bus=ahci.1} \
         > "$3" 2>&1 || true
 }
 echo "== 3a. new kernel starts (trial), kernel that boots"
@@ -105,5 +109,42 @@ echo "== 3d. the same tiny stage-2 started directly (no stage 1): relative boot 
 t0=$(date +%s); timeout 600 qemu-system-x86_64 -machine q35 -cpu max -m 1536 -nographic -kernel /boot/vmlinuz-$V \
     -initrd /boot/initrd.img-6.18.98-1-synodeb -append "console=ttyS0,115200n8 panic=2" > /out/qemu-direct.log 2>&1 || true; t1=$(date +%s)
 grep STAGE2-BOOTED /out/qemu-direct.log; echo "-- wall time (TCG, relative only): $((t1 - t0)) s"
+
+echo "== 4. no busybox in the stage-1 initramfs (klibc tools only), /boot on a disk of its own"
+# BUSYBOX=n: mkinitramfs uses klibc even though busybox-static is installed here (a NAS may have none)
+cp -a /usr/share/synodeb/stage1 /tmp/s1nb
+sed -i 's/^MODULES=dep/MODULES=most/' /tmp/s1nb/initramfs.conf; echo "BUSYBOX=n" >> /tmp/s1nb/initramfs.conf
+mkinitramfs -d /tmp/s1nb -o /out/stage1-initrd.nobb "$V" 2>&1 | tail -4
+nbb=$(lsinitramfs /out/stage1-initrd.nobb | grep -c -E '(^|/)busybox$' || true)
+echo "-- busybox in the initramfs: $nbb; awk/head in it: $(lsinitramfs /out/stage1-initrd.nobb | grep -c -E '(^|/)(awk|head)$' || true)"
+lsinitramfs /out/stage1-initrd.nobb | grep -E '(^|/)(mount|rm|blkid|kexec)$' | sed 's/^/   /'
+rc4=0
+[ "$nbb" = 0 ] || { echo "FAIL: the initramfs still has busybox, the case does not test what it says"; rc4=1; }
+sepboot() { # NEW-BEHAVIOUR: root disk without /boot content + a /boot disk (stage2 and kernels at its root)
+    site "$1" > /dev/null
+    rd=/tmp/rootdir-$1; bd=/tmp/bootdir-$1; rm -rf $bd; mkdir -p $bd
+    cp -a $rd/boot/. $bd/; find "${rd:?}/boot" -mindepth 1 -delete
+    sed -i 's#=boot/#=#' $bd/stage2/stage2.conf
+    printf 'UUID=11111111-2222-3333-4444-555555555555 / ext4 ro 0 1\nUUID=66666666-7777-8888-9999-000000000000 /boot ext4 ro 0 2\n' > $rd/etc/fstab
+    rm -f /tmp/root-$1.img /tmp/boot-$1.img
+    mke2fs -q -t ext4 -d $rd -U 11111111-2222-3333-4444-555555555555 /tmp/root-$1.img 100M
+    mke2fs -q -t ext4 -d $bd -U 66666666-7777-8888-9999-000000000000 /tmp/boot-$1.img 100M
+    echo "-- stage2.conf on the /boot disk"; cat $bd/stage2/stage2.conf
+}
+check() { if grep -q -E "$2" "$3"; then echo "ok: $1"; else echo "FAIL: $1"; rc4=1; fi; }
+echo "== 4a. new kernel starts from the separate /boot, the trial is written there"
+sepboot ok; QTIMEOUT=240 QBOOT=/tmp/boot-ok.img qemu /tmp/root-ok.img "" /out/qemu-nobb-ok.log /out/stage1-initrd.nobb
+grep -E 'synodeb stage1|STAGE2|Usage: mount' /out/qemu-nobb-ok.log || true
+echo "-- state on the /boot disk after the run: default=[$(debugfs -R 'cat /stage2/default' /tmp/boot-ok.img 2>/dev/null)] trial=[$(debugfs -R 'cat /stage2/trial' /tmp/boot-ok.img 2>/dev/null)]"
+check "no busybox, separate /boot: the new kernel started" 'STAGE2-BOOTED kernel=.* slot=new ok' /out/qemu-nobb-ok.log
+[ "$(debugfs -R 'cat /stage2/trial' /tmp/boot-ok.img 2>/dev/null)" = trying ] && echo "ok: trial=trying written to the /boot disk" || { echo "FAIL: trial=trying not written to the /boot disk"; rc4=1; }
+echo "== 4b. a new kernel that panics: the next boot starts the old one"
+sepboot crash; QTIMEOUT=240 QBOOT=/tmp/boot-crash.img qemu /tmp/root-crash.img "" /out/qemu-nobb-crash.log /out/stage1-initrd.nobb
+QTIMEOUT=240 QBOOT=/tmp/boot-crash.img qemu /tmp/root-crash.img "" /out/qemu-nobb-crash2.log /out/stage1-initrd.nobb
+{ grep -E 'synodeb stage1|STAGE2' /out/qemu-nobb-crash.log /out/qemu-nobb-crash2.log || true; } | cut -c1-200
+check "no busybox: the new kernel was started and panicked" 'STAGE2-BOOTED kernel=.* slot=new crash' /out/qemu-nobb-crash.log
+check "no busybox: the next boot started the old kernel" 'STAGE2-BOOTED kernel=.* slot=old ok' /out/qemu-nobb-crash2.log
+echo "== 4 result: $([ $rc4 = 0 ] && echo PASS || echo FAIL)"
 echo "== serial logs"
-for f in ok crash lockdown direct; do echo "----- qemu-$f.log"; cat /out/qemu-$f.log; done
+for f in ok crash lockdown direct nobb-ok nobb-crash nobb-crash2; do echo "----- qemu-$f.log"; cat /out/qemu-$f.log; done
+exit $rc4
