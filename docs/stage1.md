@@ -6,10 +6,12 @@ start the installed kernel with `kexec`, and a kernel update writes `/boot/stage
 Direct stays the default.
 
 Stage1 starts two kernels, so the boot takes longer. Under QEMU without KVM the same stage 2 took 26 s
-through stage1 and 6 s started directly; the time on a NAS has not been measured.
+through stage1 and 6 s started directly. On a DS2415+ a reboot with stage1 took 86 s from the reboot
+command to an SSH login.
 
-The `BOOT_METHODS` line of a board file lists the methods a model may use. Stage1 is untested on a NAS, and the
-Avoton models are work in progress (`--experimental`).
+The `BOOT_METHODS` line of a board file lists the methods a model may use. Stage1 was run on a DS2415+
+(Avoton, with a board file that is not in this repository), not on a DS923+. The Avoton models are work in
+progress (`--experimental`).
 
 ## How it works
 
