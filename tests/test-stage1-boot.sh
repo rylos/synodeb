@@ -21,7 +21,8 @@ sed "s#^\. /scripts/functions#. $T/scripts-functions#" "$SCRIPT" > "$T/script.sh
 # a recording kexec: -s (kexec_file_load) and -c (kexec_load) can be made to fail with a message; -e ends the script
 cat > "$T/kexec" <<'EOT'
 #!/bin/sh
-echo "$*" >> "$KEXEC_LOG"
+# printf, not echo: where sh is bash, echo takes the "-e" of kexec -e as its own option and prints nothing
+printf '%s\n' "$*" >> "$KEXEC_LOG"
 case "$1" in
 -e) kill -TERM $PPID; exit 0 ;;   # kexec -e does not return: it ends the script
 -s) [ -z "${FAIL_S:-}" ] || { echo "kexec_file_load failed: $FAIL_S" >&2; exit 1; } ;;
