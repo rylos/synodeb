@@ -85,6 +85,7 @@ model_profile() { # model (from syno_hw_version)
         P1_MIN=16777216 P2_MIN=67108864
         LOADER=grub2 P2FS=ext2
         CONSOLE=console=tty0
+        BOOT_METHODS='direct stage1'
         ;;
     DS920+)
         MODEL=DS920+ PLATFORM=geminilake TIER=supported BAYS=4
