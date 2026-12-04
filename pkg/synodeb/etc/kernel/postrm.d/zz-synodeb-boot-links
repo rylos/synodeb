@@ -32,7 +32,7 @@ if [ -n "$new" ]; then
 fi
 # The DOM GRUB boots the copy in synoboot2:/synodeb (the firmware always boots from the DOM).
 # Not while building the image (chroot).
-if ! ischroot -t 2>/dev/null && blkid -U 45e5b07d-4783-4867-a369-f99c0cd1e610 >/dev/null 2>&1; then
+if ! ischroot -t 2>/dev/null && [ -x /usr/sbin/synodeb-dom ] && /usr/sbin/synodeb-dom present; then
     /usr/sbin/synodeb-dom sync || echo "synodeb: copy to the DOM failed" >&2
 fi
 exit 0

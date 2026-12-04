@@ -14,6 +14,7 @@
 #   synodeb-dom default debian|debian-old|dsm
 #   synodeb-dom boot-ok [--wait]   boot succeeded (network and ssh up): confirm a new kernel
 #   synodeb-dom status [--json]    --json: one JSON object, schema 1 (see status_json)
+#   synodeb-dom present            exit 0 if this NAS has a DOM (the kernel hooks ask before sync)
 #
 # The DOM is written only when the kernel or initrd changes (sync), by setup and by the
 # kernel trial below; a normal boot never writes it. sync never removes the DEBIAN kernel:
@@ -343,6 +344,9 @@ status_json() {
 }
 
 cmd=${1:-status}
+# present: no root, no lock, no mount. synoboot2 by its volume id (DS920+, DS923+ and their
+# relatives) or the DOM disk itself (Avoton: FAT, volume ids that differ per unit)
+[ "$cmd" != present ] || { dom_dev 2 >/dev/null; exit; }
 [ "$(id -u)" = 0 ] || case $cmd in
     sync|setup|default|boot-ok|status) die "must run as root (sudo synodeb-dom $cmd)" ;;
 esac
@@ -536,6 +540,9 @@ setup)
             index($0, e) == 1 { skip = 0; next }
             /^menuentry "(DEBIAN|DEBIAN_OLD|INSTALLER)"/ { drop = 1 }
             skip || drop { if (drop && /^}/) drop = 0; next }
+            # GRUB legacy: an entry runs to the next title (a hand-written DEBIAN one goes too)
+            /^title[[:space:]]/ { ldrop = ($0 ~ /^title[[:space:]]+(DEBIAN|DEBIAN_OLD|INSTALLER)[[:space:]]*$/) }
+            ldrop { next }
             { print }' "$CONF" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}'
         block
     } | put "$CONF"
@@ -620,5 +627,5 @@ status)
     df -h $M | tail -1
     unmount
     ;;
-*) sed -n '2,17p' "$0"; exit 2 ;;
+*) sed -n '2,18p' "$0"; exit 2 ;;
 esac

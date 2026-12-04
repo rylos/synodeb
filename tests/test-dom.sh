@@ -55,5 +55,13 @@ check "sync again: nothing to do" "$D sync > /tmp/sync2.out 2>&1 && ! grep -q \"
 check "default debian-old" "$D default debian-old >/dev/null && conf && st DEBIAN_OLD 3 && [ ! -s /tmp/trial ]"
 if [ $LEGACY = 1 ]; then check "fallback DEBIAN while DEBIAN_OLD is the default" "grep -qx \"fallback 2\" /tmp/conf"; fi
 check "Synology lines untouched" "sed -n \"/^### synodeb begin/q;p\" /tmp/conf | grep -v -e \"^default\" -e \"^fallback\" -e \"^set default\" -e \"^set fallback\" > /tmp/a; mount -o ro $SYNODEB_TEST_DOM1 $M; grep -v -e \"^default\" -e \"^fallback\" -e \"^set default\" -e \"^set fallback\" $M/EFI/boot/SynoBootLoader.conf.dsm > /tmp/b; umount $M; sed -i -e :a -e \"/^\\n*\$/{\\\$d;N;ba\" -e \"}\" /tmp/a /tmp/b; cmp -s /tmp/a /tmp/b"
+if [ $LEGACY = 1 ]; then
+    # a hand-written GRUB legacy DEBIAN entry (outside the synodeb block): setup drops it
+    mount $SYNODEB_TEST_DOM1 $M && printf "\ntitle DEBIAN\n\troot (hd0,1)\n\tkernel /mine/vmlinuz\n" >> $M/EFI/boot/SynoBootLoader.conf && umount $M
+    check "setup drops a hand-written GRUB legacy DEBIAN entry" "$D setup >/dev/null && conf && [ \$(grep -c \"^title DEBIAN\$\" /tmp/conf) = 1 ] && ! grep -q /mine/ /tmp/conf && grep -q \"^title SYNOLOGY_2\" /tmp/conf"
+else
+    check "present (kernel hooks): synoboot2 found by its volume id" "env -u SYNODEB_TEST_DOM1 -u SYNODEB_TEST_DOM2 $D present"
+fi
+check "present: the DOM given to the tests" "$D present"
 losetup -d $SYNODEB_TEST_DOM1 $SYNODEB_TEST_DOM2
 if [ $FAILS = 0 ]; then echo "== all checks passed"; else echo "== $FAILS checks failed"; exit 1; fi'
