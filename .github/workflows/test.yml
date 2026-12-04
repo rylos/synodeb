@@ -45,6 +45,9 @@ jobs:
           # /usr/lib/synodeb/board: by DMI name, DMI placeholder + PCI devices, PCI devices alone
           sh tests/test-board.sh
 
+      - name: stage1 boot method: the stage-1 initramfs script (fake root, recording kexec)
+        run: bash tests/test-stage1-boot.sh
+
       - name: Shell scripts
         run: |
           # every tracked file starting with a sh/bash shebang, plus lib.sh (sourced, no shebang)

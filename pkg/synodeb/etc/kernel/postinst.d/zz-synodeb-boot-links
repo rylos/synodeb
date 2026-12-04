@@ -31,8 +31,10 @@ if [ -n "$new" ]; then
     echo "synodeb: DEBIAN -> $new, DEBIAN_OLD -> $old"
 fi
 # The DOM GRUB boots the copy in synoboot2:/synodeb (the firmware always boots from the DOM).
-# Not while building the image (chroot).
-if ! ischroot -t 2>/dev/null && blkid -U 45e5b07d-4783-4867-a369-f99c0cd1e610 >/dev/null 2>&1; then
+# Boot method stage1: sync writes /boot/stage2 on the disks, not the DOM, so it runs on any model
+# (the DOM of the Avoton models has no fixed UUID). Not while building the image (chroot).
+if ! ischroot -t 2>/dev/null && { blkid -U 45e5b07d-4783-4867-a369-f99c0cd1e610 >/dev/null 2>&1 ||
+        grep -qs '^BOOT_METHOD="stage1"' /etc/default/synodeb; }; then
     /usr/sbin/synodeb-dom sync || echo "synodeb: copy to the DOM failed" >&2
 fi
 exit 0

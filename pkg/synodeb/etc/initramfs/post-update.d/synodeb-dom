@@ -5,7 +5,9 @@
 ver=${1:-}
 [ -x /usr/sbin/synodeb-dom ] || exit 0     # package removed, this conffile left
 ischroot -t 2>/dev/null && exit 0
-blkid -U 45e5b07d-4783-4867-a369-f99c0cd1e610 >/dev/null 2>&1 || exit 0
+# the DS923+-family DOM, or boot method stage1 (sync then writes /boot/stage2 on the disks only)
+blkid -U 45e5b07d-4783-4867-a369-f99c0cd1e610 >/dev/null 2>&1 ||
+    grep -qs '^BOOT_METHOD="stage1"' /etc/default/synodeb || exit 0
 cur=$(readlink /boot/vmlinuz 2>/dev/null | sed 's/^vmlinuz-//')
 old=$(readlink /boot/vmlinuz.old 2>/dev/null | sed 's/^vmlinuz-//')
 case "$ver" in
