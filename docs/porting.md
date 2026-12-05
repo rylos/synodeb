@@ -63,10 +63,18 @@ trial in the initramfs and the installer: say so in the report.
 sudo dd if=/dev/synoboot of=~/synoboot-backup.img bs=1M
 sha256sum ~/synoboot-backup.img
 mkdir -p /tmp/p1 /tmp/p2
+echo 1 | sudo tee /proc/sys/kernel/syno_install_flag      # see below
 sudo mount -o ro /dev/synoboot1 /tmp/p1; sudo mount -o ro /dev/synoboot2 /tmp/p2
+echo 0 | sudo tee /proc/sys/kernel/syno_install_flag
 sudo find /tmp/p1 /tmp/p2 -type f -exec ls -l {} +
 sudo umount /tmp/p1 /tmp/p2
 ```
+
+DSM's kernel refuses to mount `/dev/synoboot*` while `kernel.syno_install_flag` is 0 (its
+default): `mount` then fails with `wrong fs type, bad option, bad superblock`, whatever the
+filesystem. The flag is only checked at mount time, so it goes back to 0 right away. The same
+holds in Synology's recovery mode (reported in #16). A copy of the image mounted with `-o loop`
+is not affected.
 
 Post the file listing and the boot loader configuration (`*.conf`, `grub.cfg`) with the serial
 number and MAC addresses removed. Don't attach the image or any file from the boot flash: they
