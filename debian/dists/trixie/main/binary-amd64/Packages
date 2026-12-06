@@ -887,7 +887,7 @@ Description: network UPS tools - Python3 bindings for NUT server
 
 Package: synodeb
 Architecture: all
-Version: 4.16
+Version: 4.17
 Priority: optional
 Section: admin
 Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
@@ -896,12 +896,12 @@ Recommends: nut-server, nut-client, nftables, smartmontools, lm-sensors, mdadm, 
 Conflicts: systemd-boot
 Breaks: synology-ds923 (<< 4.0~)
 Replaces: synology-ds923 (<< 4.0~)
-Filename: pool/main/synodeb_4.16_all.deb
-Size: 71744
-MD5sum: 46e6709027fc1f1147e3f96c102835ba
-SHA1: 231a37b0ae4728dca1a5e54b9e7f31965819f084
-SHA256: 777f7fb57b4b2499384daadb3580de3b77a2fd709ec0305a4209a64c2c55967f
-SHA512: 6f335e5bcc7bfa439f03c723c61b3f25cbaaff79d928d45b72c55a7602a500cb9a28bb8bff2430ffe7470a61ca16dde9129ae655d313145f1898b6ac2904fa21
+Filename: pool/main/synodeb_4.17_all.deb
+Size: 71900
+MD5sum: 113f236c4b1584d847ef26312d64a5f2
+SHA1: f9c566d54a18f56b509d4667970a869036fa153b
+SHA256: 36dd122bc98f2df34a761f80c6fd5ba63e2bcd635ff82888af781de716353a8a
+SHA512: 79b9e8f3eb2581f570bf853452ef8a3b09b0f161304410cef1e3a2a9ae24d21fe88fb30642a13a68c4f9c24ee4288bcb845538dcabd370665ff6ec4ee428c776
 Homepage: https://github.com/rylos/synodeb
 Description: Debian on Synology NAS (DS920+, DS923+, DS423+): hardware support
  The platform drivers (bay power with DSM-style staggered spin-up and hot-plug,
@@ -918,7 +918,7 @@ Description: Debian on Synology NAS (DS920+, DS923+, DS423+): hardware support
 
 Package: synodeb
 Architecture: all
-Version: 4.17
+Version: 4.18
 Priority: optional
 Section: admin
 Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
@@ -927,12 +927,12 @@ Recommends: nut-server, nut-client, nftables, smartmontools, lm-sensors, mdadm, 
 Conflicts: systemd-boot
 Breaks: synology-ds923 (<< 4.0~)
 Replaces: synology-ds923 (<< 4.0~)
-Filename: pool/main/synodeb_4.17_all.deb
-Size: 71900
-MD5sum: 113f236c4b1584d847ef26312d64a5f2
-SHA1: f9c566d54a18f56b509d4667970a869036fa153b
-SHA256: 36dd122bc98f2df34a761f80c6fd5ba63e2bcd635ff82888af781de716353a8a
-SHA512: 79b9e8f3eb2581f570bf853452ef8a3b09b0f161304410cef1e3a2a9ae24d21fe88fb30642a13a68c4f9c24ee4288bcb845538dcabd370665ff6ec4ee428c776
+Filename: pool/main/synodeb_4.18_all.deb
+Size: 72036
+MD5sum: a45692ac1d8565d73a71246ca164574a
+SHA1: 6eade31e125739c04b2f05b979cf0e4d713d30be
+SHA256: 3258c00d560fbdc42c05acc7a6cbb96b2e14d4754132c6547f76ecb5a0a0b6c1
+SHA512: 949cebc93b6773367bc5a78a6f4603ce98593487e4122615bea6222da17beae340c6471b0155df0b166bcef449fce8aaa740d6394596051a46a0ebd99fa41dcf
 Homepage: https://github.com/rylos/synodeb
 Description: Debian on Synology NAS (DS920+, DS923+, DS423+): hardware support
  The platform drivers (bay power with DSM-style staggered spin-up and hot-plug,
