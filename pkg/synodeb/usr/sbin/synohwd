@@ -211,6 +211,8 @@ MODEL_M2 = {
     "DS923+": {1: "00:01.2", 2: "00:01.3"},
     "DS920+": {1: "00:14.1", 2: "00:14.0"},
     "DS423+": {1: "00:13.3", 2: "00:14.0"},
+    # the DS918+ entry of DSM's NVMe table in scemd (DSM 7.3.2), measured with both slots filled (#15)
+    "DS918+": {1: "00:13.1", 2: "00:13.2"},
 }
 # The RTC that powers the NAS on (its wakealarm is the scheduled power-on): the S-35390A
 # (I2C client at 0x30) unless listed here by the name of its driver. DS415+: the CMOS RTC,

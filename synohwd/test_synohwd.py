@@ -573,6 +573,15 @@ with tempfile.TemporaryDirectory() as d:
                                   "pci": "0000:05:00.0", "port": "0000:00:14.1"})
     check("m2 slot 2 device", got["2"]["device"], "nvme1n1")
     check("m2 unknown model", m.m2_slots("DS1522+", f"{d}/class/nvme"), {})
+with tempfile.TemporaryDirectory() as d:
+    # DS918+ with both slots filled, as measured in #15
+    for ctrl, port, fn in (("nvme0", "0000:00:13.1", "0000:02:00.0"), ("nvme1", "0000:00:13.2", "0000:03:00.0")):
+        dev = f"{d}/devices/pci0000:00/{port}/{fn}"
+        os.makedirs(dev)
+        os.makedirs(f"{d}/class/nvme/{ctrl}/{ctrl}n1")
+        os.symlink(dev, f"{d}/class/nvme/{ctrl}/device")
+    got = m.m2_slots("DS918+", f"{d}/class/nvme")
+    check("m2 DS918+ slots", (got["1"]["controller"], got["2"]["controller"]), ("nvme0", "nvme1"))
     os.remove(f"{d}/class/nvme/nvme1/device")
     os.rename(f"{d}/class/nvme/nvme1", f"{d}/gone")
     check("m2 empty slot", m.m2_slots("DS920+", f"{d}/class/nvme")["2"]["present"], False)

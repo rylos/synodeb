@@ -3,8 +3,8 @@
 Model: DS918+ (wip: `synodeb-setup.sh install --experimental`). Board file: `boards/ds918plus.conf`.
 
 Not yet checked on a unit: everything below comes from DSM 7.3.2 for the DS918+ (its
-`synobios`, kernel command line, `scemd.xml`, `led_brightness.xml` and `synoinfo.conf`) and from
-two hardware reports in #15 (DSM 7.3.2, BIOS M.034).
+`synobios`, kernel command line, `scemd`, `scemd.xml`, `led_brightness.xml` and `synoinfo.conf`)
+and from hardware reports in #15 (DSM 7.3.2 and 7.4.1, BIOS M.034).
 
 ## Hardware
 
@@ -35,11 +35,14 @@ two hardware reports in #15 (DSM 7.3.2, BIOS M.034).
 - **USB VBUS**: north GPIO 13 (USB 2 port 1, USB 3 port 3) and 11 (USB 2 port 2, USB 3 port 1),
   active high. The boot flash is on port 4 of the xHCI.
 - **Network**: two Intel I211 (igb). DSM's eth0 (LAN 1) is behind root port 00:13.3, eth1
-  behind 00:14.0 (02:00.0 and 03:00.0 with both M.2 slots empty, #15): the platform driver gives
-  them the `macs=` addresses by root port, since their bus numbers can move when an M.2 slot is
-  used.
-- **M.2**: two NVMe slots (`supportnvme`); their root ports are not known yet, so synohwd has
-  no slot map and no power limit is set for them.
+  behind 00:14.0: the platform driver gives them the `macs=` addresses by root port, since their
+  bus numbers move with the M.2 slots in use (02/03:00.0 with none, 03/04:00.0 with slot 2,
+  04/05:00.0 with both; measured under DSM, #15).
+- **M.2**: two NVMe slots (`supportnvme`): slot 1 behind root port 00:13.1, slot 2 behind
+  00:13.2, power limits 13.2 W and 6.6 W (the DS918+ entry of DSM's NVMe table in `scemd`; this
+  model has no `model.dtb`). Measured under DSM 7.4.1 with both slots filled (#15); with slot 1
+  empty its root port does not appear at all (reported there). synohwd's slot map and `nvme-power-limit`
+  use them.
 - **Boot flash**: GRUB 2 (`GRUB_VER` grub-2.x), `EFI/boot/SynoBootLoader.conf` on synoboot1.
   120 MiB, GPT, synoboot1 FAT 32 MiB, synoboot2 ext2 84 MiB, with the volume ids of the DS920+
   and DS923+ (FAT 10EE-589C, ext2 45e5b07d-...): measured under DSM 7.3.2 (#15).
@@ -61,4 +64,4 @@ powers all its bays) and not hot-plugged.
 
 Installation over SSH, the presence pins of bays 2-4 (owned by the host or not), fan
 tachometers, LEDs and their brightness levels, the microcontroller on UART 1, RTC alarm and
-scheduled power-on, the M.2 root ports.
+scheduled power-on.
