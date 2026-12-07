@@ -22,10 +22,10 @@ index ff81f70..1ba5ce9 100644
  	bool "ATA ACPI Support"
  	depends on ACPI
 diff --git a/drivers/ata/libata-core.c b/drivers/ata/libata-core.c
-index 29394d1..d41222f 100644
+index ce27151..5cb5244 100644
 --- a/drivers/ata/libata-core.c
 +++ b/drivers/ata/libata-core.c
-@@ -5066,6 +5066,10 @@ void ata_qc_complete(struct ata_queued_cmd *qc)
+@@ -5069,6 +5069,10 @@ void ata_qc_complete(struct ata_queued_cmd *qc)
  
  	/* Trigger the LED (if available) */
  	ledtrig_disk_activity(!!(qc->tf.flags & ATA_TFLAG_WRITE));
@@ -36,7 +36,7 @@ index 29394d1..d41222f 100644
  
  	/*
  	 * In order to synchronize EH with the regular execution path, a qc that
-@@ -5738,6 +5742,9 @@ void ata_port_free(struct ata_port *ap)
+@@ -5741,6 +5745,9 @@ void ata_port_free(struct ata_port *ap)
  	if (!ap)
  		return;
  
@@ -46,7 +46,7 @@ index 29394d1..d41222f 100644
  	kfree(ap->pmp_link);
  	kfree(ap->slave_link);
  	ida_free(&ata_ida, ap->print_id);
-@@ -6204,6 +6211,20 @@ int ata_host_register(struct ata_host *host, const struct scsi_host_template *sh
+@@ -6207,6 +6214,20 @@ int ata_host_register(struct ata_host *host, const struct scsi_host_template *sh
  	if (rc)
  		goto err_tadd;
  
