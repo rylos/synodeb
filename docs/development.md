@@ -9,9 +9,9 @@ ones. Everything else, the whole Debian system, is on the disks you choose.
 
 The kernel (see [kernel](kernel.md)) adds to the kernel.org release:
 
-- a platform driver for bay power and presence, USB power, fan speed sensors, the RTC alarm on
-  the power-on line and the power-off and reboot sequence of the front-panel microcontroller,
-  with one table per model;
+- a platform driver for bay power and presence, USB power, fan speed sensors, the RTC (its alarm
+  on the power-on line, and its time kept in step with the system clock) and the power-off and
+  reboot sequence of the front-panel microcontroller, with one table per model;
 - the disk LED drivers (ATmega1608 on the DS923+, TI LP3943 on the DS920+) and per-port ATA LED
   triggers;
 - SATA PHY tuning (JMB585 on the DS923+);

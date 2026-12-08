@@ -106,7 +106,9 @@
 #include <linux/property.h>
 #include <linux/reboot.h>
 #include <linux/serial_reg.h>
+#include <linux/time64.h>
 #include <linux/workqueue.h>
+#include <asm/x86_init.h>
 
 #define DRV_NAME	"synology-nas"
 #define MAX_BAYS	5
@@ -1108,6 +1110,22 @@ static struct notifier_block syno_i2c_nb = {
 	.notifier_call = syno_i2c_notify,
 };
 
+/*
+ * While the system clock is synchronized (NTP) the kernel writes it to the
+ * hardware clock every 11 minutes: on x86 to the CMOS clock, and to rtc0
+ * (RTC_SYSTOHC) only if that returns -ENODEV. Here rtc0 is the S-35390A: the
+ * system clock is set from it at boot and it powers the NAS on, so it has to
+ * be kept right too. The CMOS clock is written as before (the kernel reads it
+ * early at boot), then -ENODEV sends the kernel on to rtc0.
+ */
+static int (*syno_set_cmos)(const struct timespec64 *now) __ro_after_init;
+
+static int syno_set_wallclock(const struct timespec64 *now)
+{
+	syno_set_cmos(now);
+	return -ENODEV;
+}
+
 /* ---------------------------------------------------------------- MAC addresses */
 
 #define MAX_NICS	4
@@ -1466,6 +1484,11 @@ static int __init syno_init(void)
 		pr_warn(DRV_NAME ": i2c bus notifier: %d\n", ret);
 	schedule_work(&syno_i2c_work);
 	flush_work(&syno_i2c_work);
+
+	if (model->rtc_bus_hid || model->rtc_acpi_hid) {
+		syno_set_cmos = x86_platform.set_wallclock;
+		x86_platform.set_wallclock = syno_set_wallclock;
+	}
 
 	/* NIC drivers are modules: their devices register long after this */
 	if (model->nics && syno_nmacs) {
