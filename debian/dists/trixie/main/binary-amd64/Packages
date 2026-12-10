@@ -263,54 +263,6 @@ Description: Linux kernel headers for 7.3.8-23-synodeb on amd64
  .
  This is useful for people who need to build external modules
 
-Package: linux-headers-ds923-longterm
-Architecture: amd64
-Version: 6.18.67-22
-Priority: optional
-Section: oldlibs
-Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
-Depends: linux-headers-synodeb-longterm (= 6.18.67-22)
-Filename: pool/main/linux-headers-ds923-longterm_6.18.67-22_amd64.deb
-Size: 780
-MD5sum: a411bbd935b8d4b36b3b3e298f972775
-SHA1: dc54361d01a5a34ebb23d4bb6a79f8cabb9a5304
-SHA256: b40f4e1ab7e40a2c69424b448c957dd6ac62146b28a4cb7293e769f24dce2596
-SHA512: e79282712c4ab546d805c29f27c3b177b036703ea40e4ac1181f02b7a7f5e2a4482b91a93d4eaa46d689fd4cd56ad2741629c284ab3db567736fe760379d84e2
-Description: transitional package for linux-headers-synodeb-longterm
- This package can be removed.
-
-Package: linux-headers-ds923-stable
-Architecture: amd64
-Version: 7.3.8-23
-Priority: optional
-Section: oldlibs
-Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
-Depends: linux-headers-synodeb-stable (= 7.3.8-23)
-Filename: pool/main/linux-headers-ds923-stable_7.3.8-23_amd64.deb
-Size: 776
-MD5sum: 0c9892d7694dd121a239117357c1cd1c
-SHA1: 49cb7af8264efa79e329d8f6c38866d98de3729d
-SHA256: b6830d22c228e4a376009db5cefc12a92fadf05a4925dc91803ff73ae7f2c788
-SHA512: 6f8afabe87902f44853f03d3a8a5b550a22162cce661dacb03e445768aee03c1d46418bbf2cf1cfcf3422b3fe55717da7fa1b688f640fdcf1d3c09a4bb2885d1
-Description: transitional package for linux-headers-synodeb-stable
- This package can be removed.
-
-Package: linux-headers-ds923
-Architecture: amd64
-Version: 1:6.18.67-22
-Priority: optional
-Section: oldlibs
-Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
-Depends: linux-headers-synodeb (= 6.18.67-22)
-Filename: pool/main/linux-headers-ds923_6.18.67-22_amd64.deb
-Size: 772
-MD5sum: bb1c1d622d44ec4d2ead1f853d211dd9
-SHA1: 3ec3d3f97f4fb8d43c63ced2eb1bc2e902eae017
-SHA256: b39f59c68b228c20244ef0ba958a91ff742ac856cb1a924f55df74d113811d38
-SHA512: f9d5494798352aec144cc4e7a0af6d395bab28115172a65d997786204144030fbee2dbd883c8d6d13316b8936ec86bdcd12489335b425c94c59a41fb2e25c798
-Description: transitional package for linux-headers-synodeb
- This package can be removed.
-
 Package: linux-headers-synodeb-longterm
 Architecture: amd64
 Version: 6.18.67-22
@@ -435,54 +387,6 @@ Homepage: https://www.kernel.org/
 Description: Linux kernel, version 7.3.8-23-synodeb
  This package contains the Linux kernel, modules and corresponding other
  files, version: 7.3.8-23-synodeb.
-
-Package: linux-image-ds923-longterm
-Architecture: amd64
-Version: 6.18.67-22
-Priority: optional
-Section: oldlibs
-Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
-Depends: linux-image-synodeb-longterm (= 6.18.67-22)
-Filename: pool/main/linux-image-ds923-longterm_6.18.67-22_amd64.deb
-Size: 780
-MD5sum: 66f80940bb0b1d8455987b6c62893544
-SHA1: b51c2bf30c77589547d20c70faa69f99367c53a7
-SHA256: 344960662091cf3d5f7c25839dd1b923102302214ffb2fdf2781c9dbaf7c5ea1
-SHA512: c9a2cc5f425e4a4bd818b08240b31a6d86448aae55079334077674c405c72131beb6f063fca3c6cb629187530d59a5487ebb818a4a79b9c8b0d0140a0ba35b25
-Description: transitional package for linux-image-synodeb-longterm
- This package can be removed.
-
-Package: linux-image-ds923-stable
-Architecture: amd64
-Version: 7.3.8-23
-Priority: optional
-Section: oldlibs
-Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
-Depends: linux-image-synodeb-stable (= 7.3.8-23)
-Filename: pool/main/linux-image-ds923-stable_7.3.8-23_amd64.deb
-Size: 772
-MD5sum: d4eb256bc1643669cf2ac3c10700775f
-SHA1: fefe63a24e2221ef7c7f511c1c63aa035fed71cc
-SHA256: fa55bc54cf445112a235d8678719f8ff592256cf984e2674ff17500edbdf5b8c
-SHA512: 901ac1fc31b37e63f1fa8c880234e023f6af7fac01b01a5e58cbf0fce6f1a9f935498f4c008967abbdb957d0e4aff2f78b6c6b65f9640ed00eb47d0e3ad08855
-Description: transitional package for linux-image-synodeb-stable
- This package can be removed.
-
-Package: linux-image-ds923
-Architecture: amd64
-Version: 1:6.18.67-22
-Priority: optional
-Section: oldlibs
-Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
-Depends: linux-image-synodeb (= 6.18.67-22)
-Filename: pool/main/linux-image-ds923_6.18.67-22_amd64.deb
-Size: 772
-MD5sum: 607324adbc6526d2b2d2eb12603b5e32
-SHA1: 7fce99ee9f227f9785d930a0dcbde35dea239968
-SHA256: 4c7f618f227b69702a998b3e3cd12e9dfa9a82863b24ddfb434f7294cda15afd
-SHA512: f4d0a1b7b98346105d53a649e540ef2b78a0787760b3808df2a0dbaaae27b4db12a766f37c27da9fa3c3bec38f1e5380047aca6bb491fcb3e9850bccb7119730
-Description: transitional package for linux-image-synodeb
- This package can be removed.
 
 Package: linux-image-synodeb-longterm
 Architecture: amd64
@@ -887,37 +791,6 @@ Description: network UPS tools - Python3 bindings for NUT server
 
 Package: synodeb
 Architecture: all
-Version: 4.17
-Priority: optional
-Section: admin
-Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
-Depends: linux-image-synodeb-longterm | linux-image-synodeb-stable | linux-image-synodeb | linux-image-ds923-longterm | linux-image-ds923-stable | linux-image-ds923, python3 (>= 3.11), hdparm, nvme-cli, ethtool, util-linux, iproute2, initramfs-tools, systemd, coreutils, xz-utils, mawk | gawk
-Recommends: nut-server, nut-client, nftables, smartmontools, lm-sensors, mdadm, lvm2, cryptsetup-bin, btrfs-progs, zstd, curl, msmtp, unattended-upgrades
-Conflicts: systemd-boot
-Breaks: synology-ds923 (<< 4.0~)
-Replaces: synology-ds923 (<< 4.0~)
-Filename: pool/main/synodeb_4.17_all.deb
-Size: 71900
-MD5sum: 113f236c4b1584d847ef26312d64a5f2
-SHA1: f9c566d54a18f56b509d4667970a869036fa153b
-SHA256: 36dd122bc98f2df34a761f80c6fd5ba63e2bcd635ff82888af781de716353a8a
-SHA512: 79b9e8f3eb2581f570bf853452ef8a3b09b0f161304410cef1e3a2a9ae24d21fe88fb30642a13a68c4f9c24ee4288bcb845538dcabd370665ff6ec4ee428c776
-Homepage: https://github.com/rylos/synodeb
-Description: Debian on Synology NAS (DS920+, DS923+, DS423+): hardware support
- The platform drivers (bay power with DSM-style staggered spin-up and hot-plug,
- USB VBUS, fan hwmon, disk LEDs, S-35390A RTC) are built into the synodeb
- kernel (linux-image-synodeb-longterm or linux-image-synodeb-stable). This
- package was called synology-ds923 until version 3.5. It adds synohwd, the daemon for the
- front-panel microcontroller (fans, LEDs, buttons, beeper, power-on after an
- AC loss, scheduled power-on), udev and systemd configuration, the hardware
- watchdog, the DSM NVMe power limit, synodeb-dom (kernel and boot entries on
- the Synology DOM, with automatic fallback to the previous kernel),
- notifications (e-mail, Telegram, ntfy) for SMART, RAID, fans, shutdowns and
- failed units, UPS support with NUT and a DSM-like Safe Mode (synodeb-ups),
- and synodeb-dsm to read DSM data volumes read-only.
-
-Package: synodeb
-Architecture: all
 Version: 4.18
 Priority: optional
 Section: admin
@@ -947,26 +820,29 @@ Description: Debian on Synology NAS (DS920+, DS923+, DS423+): hardware support
  failed units, UPS support with NUT and a DSM-like Safe Mode (synodeb-ups),
  and synodeb-dsm to read DSM data volumes read-only.
 
-Package: synology-ds923
+Package: synodeb
 Architecture: all
-Version: 3.4
+Version: 4.19
 Priority: optional
 Section: admin
 Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
-Depends: linux-image-ds923-longterm | linux-image-ds923-stable | linux-image-ds923, python3 (>= 3.11), hdparm, nvme-cli, ethtool, util-linux, iproute2, initramfs-tools, systemd, coreutils, xz-utils, mawk | gawk
+Depends: linux-image-synodeb-longterm | linux-image-synodeb-stable | linux-image-synodeb, python3 (>= 3.11), hdparm, nvme-cli, ethtool, util-linux, iproute2, initramfs-tools, systemd, coreutils, xz-utils, mawk | gawk
 Recommends: nut-server, nut-client, nftables, smartmontools, lm-sensors, mdadm, lvm2, cryptsetup-bin, btrfs-progs, zstd, curl, msmtp, unattended-upgrades
 Conflicts: systemd-boot
-Filename: pool/main/synology-ds923_3.4_all.deb
-Size: 50216
-MD5sum: eaade8aa4250c987ead939ee20877825
-SHA1: c2933ed70608661e3cb3b88bced3323f587cb894
-SHA256: 00e741b2cb08a67277d29247b1558c7b1dc2baff77df3f577a0c801408918779
-SHA512: d5ff7242fdd2157b6de6399d4a5d61186e8e5b79d38cb5ebdb269a93b0e171b6b4c06524fdde2bba72fb9e3dc2341a06f31fb9adf8d2e18e40577ee2847886c4
+Breaks: synology-ds923 (<< 4.0~)
+Replaces: synology-ds923 (<< 4.0~)
+Filename: pool/main/synodeb_4.19_all.deb
+Size: 71648
+MD5sum: 135fdb8c0ddfb978db31de4e055bb3ea
+SHA1: c2da0b921099300d05a52f9f5cb6583a7ab4458e
+SHA256: 0d5e4642862eebdfb995f2bc85f021c1df82382c006a400d6c5f7c22d6cb618c
+SHA512: 7233c8053839d167868ff3851b73430d1f55e9e923e0f8c789aa5a8b9a679d72393a7643da7772d16a22c23869f6686dab7ab0956c8b9ca582694619c468b8e5
 Homepage: https://github.com/rylos/synodeb
-Description: Debian on the Synology DS923+: hardware support
+Description: Debian on Synology NAS (DS920+, DS923+, DS423+): hardware support
  The platform drivers (bay power with DSM-style staggered spin-up and hot-plug,
- USB VBUS, fan hwmon, ATmega1608 disk LEDs, S-35390A RTC) are built into the
- synodeb kernel (linux-image-ds923-longterm or linux-image-ds923-stable). This package adds synohwd, the daemon for the
+ USB VBUS, fan hwmon, disk LEDs, S-35390A RTC) are built into the synodeb
+ kernel (linux-image-synodeb-longterm or linux-image-synodeb-stable). This
+ package was called synology-ds923 until version 3.5. It adds synohwd, the daemon for the
  front-panel microcontroller (fans, LEDs, buttons, beeper, power-on after an
  AC loss, scheduled power-on), udev and systemd configuration, the hardware
  watchdog, the DSM NVMe power limit, synodeb-dom (kernel and boot entries on
@@ -974,22 +850,4 @@ Description: Debian on the Synology DS923+: hardware support
  notifications (e-mail, Telegram, ntfy) for SMART, RAID, fans, shutdowns and
  failed units, UPS support with NUT and a DSM-like Safe Mode (synodeb-ups),
  and synodeb-dsm to read DSM data volumes read-only.
-
-Package: synology-ds923
-Architecture: all
-Version: 4.0
-Priority: optional
-Section: oldlibs
-Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
-Depends: synodeb (>= 4.0)
-Filename: pool/main/synology-ds923_4.0_all.deb
-Size: 2232
-MD5sum: 31581b8a2797819a7c508206567ea487
-SHA1: 3fbff92080800019fffb9b8c58d20376ac3d69b9
-SHA256: ef37b19386431d5dcff548dc9ab539474466d4a64a66909a5ef23c44a1508985
-SHA512: f0c5fdd0a6fc45d033f1495f33faec25f7f70cb04c68e21a6db08249bbb9fee4df012a922b92c684ac338bf550f5f175a27daeccbc5aa61ccc05d052d5f61791
-Homepage: https://github.com/rylos/synodeb
-Description: transitional package for synodeb
- The hardware support package of synodeb is now called synodeb. This package
- can be removed.
 
