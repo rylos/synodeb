@@ -1,8 +1,7 @@
 #!/bin/bash
 # Builds the GitHub Pages tree in build/pages (branch gh-pages):
 #   debian/      signed apt repository (trixie main): kernels and metapackages of both series
-#                (longterm, stable), synodeb, and the transitional packages of the old names
-#                (synology-ds923, linux-image-ds923*)
+#                (longterm, stable) and synodeb
 #   installer/<kernel release>/   vmlinuz, installer.img, SHA256SUMS, VERSION
 #   synodeb-archive.asc           public key of the repository
 #   kernels.json  the published kernels: changes, CVEs fixed (tools/kernels-json.py)
@@ -11,7 +10,7 @@
 # SERIES=longterm (default) or stable: the kernel series whose packages in build/out are
 # added; the other series stays as it is in the repository. The installer runs the longterm
 # kernel, so it is published only with SERIES=longterm.
-# The packages in pkg/ (synodeb, and synology-ds923, now transitional) are built from the
+# The packages in pkg/ (synodeb) are built from the
 # committed tree (git archive HEAD), never from the working tree: a version already in the
 # repository is kept if its content is the same, and refused if it differs (bump Version in
 # pkg/<package>/DEBIAN/control).
@@ -48,7 +47,7 @@ fi
 # the commit, so the same version always gives the same package
 [ "$(git -C "$ROOT" rev-parse --is-shallow-repository)" = false ] ||
     { echo "shallow clone: the package dates come from the git history (git fetch --unshallow)" >&2; exit 1; }
-PKGS="synodeb synology-ds923"
+PKGS="synodeb"
 PKGINFO=
 mkdir -p "$ROOT/build"
 for p in $PKGS; do
@@ -159,10 +158,12 @@ for NEW in /work/build/out/backports/*.deb; do
     fi
 done
 
-# metapackages of this series (and the transitional ones of the old names): only the new
-# version (linux-image-ds923 has an epoch, so the file names do not sort by version)
-metas="linux-image-synodeb-$SERIES linux-headers-synodeb-$SERIES linux-image-ds923-$SERIES linux-headers-ds923-$SERIES"
-[ "$SERIES" = longterm ] && metas="$metas linux-image-synodeb linux-headers-synodeb linux-image-ds923 linux-headers-ds923"
+# the transitional packages of the names used until November 2026 are no longer published
+rm -f $R/pool/main/linux-image-ds923*_amd64.deb $R/pool/main/linux-headers-ds923*_amd64.deb \
+    $R/pool/main/synology-ds923_*.deb
+# metapackages of this series: only the new version
+metas="linux-image-synodeb-$SERIES linux-headers-synodeb-$SERIES"
+[ "$SERIES" = longterm ] && metas="$metas linux-image-synodeb linux-headers-synodeb"
 for m in $metas; do
     rm -f $R/pool/main/${m}_*.deb
     cp /work/build/out/${m}_${KDEBVER}_amd64.deb $R/pool/main/

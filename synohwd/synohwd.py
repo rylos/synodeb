@@ -80,10 +80,8 @@ STATUS = f"{RUN_DIR}/status.json"
 CMD_FIFO = f"{RUN_DIR}/cmd"
 CTL_SOCK = f"{RUN_DIR}/control.sock"
 CTL_SCHEMA = 1
-# the synodeb platform driver: synology-nas, synology-ds923 in the kernels before 6.18.60-7 /
-# 7.3.1-7 (one of them may still be DEBIAN_OLD on the DOM)
-PLATFORM = next((p for p in ("/sys/devices/platform/synology-nas", "/sys/devices/platform/synology-ds923")
-                 if os.path.isdir(p)), "/sys/devices/platform/synology-nas")
+# the synodeb platform driver
+PLATFORM = "/sys/devices/platform/synology-nas"
 SYS_BLOCK = "/sys/block"
 LEDS = "/sys/class/leds"
 UP_MMIO = 0xFEDCA000            # uP UART; 0xFEDC9000 is the serial console

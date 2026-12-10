@@ -17,15 +17,10 @@ wanted() { # package: selected for install (also while dpkg is still unpacking i
 }
 branch() { echo "$1" | cut -d. -f1,2; }
 br=
-# (the metapackages were called linux-image-ds923-<series> before 6.18.60-7 / 7.3.1-7: a
-# system that has not moved to the new names yet still has those)
-if ! wanted linux-image-synodeb-stable && ! wanted linux-image-ds923-stable; then
-    for m in linux-image-synodeb-longterm linux-image-ds923-longterm; do
-        wanted $m || continue
-        dep=$(dpkg-query -W -f='${Depends}' $m 2>/dev/null |
-            sed -n 's/^linux-image-\([0-9][^ ,]*\).*/\1/p')
-        [ -n "$dep" ] && { br=$(branch "$dep"); break; }
-    done
+if ! wanted linux-image-synodeb-stable && wanted linux-image-synodeb-longterm; then
+    dep=$(dpkg-query -W -f='${Depends}' linux-image-synodeb-longterm 2>/dev/null |
+        sed -n 's/^linux-image-\([0-9][^ ,]*\).*/\1/p')
+    [ -z "$dep" ] || br=$(branch "$dep")
 fi
 new=
 [ -n "$br" ] && new=$(echo "$kernels" | while read -r k; do

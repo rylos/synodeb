@@ -4,9 +4,9 @@ The kernel is a kernel.org release with Debian's configuration of that branch an
 drivers for the supported models. One kernel package serves every model.
 
 Until November 2026 the packages were named after the first supported model:
-`linux-image-ds923*` and `synology-ds923`, kernels `<version>-ds923`. Those names are now
-transitional packages: `sudo apt full-upgrade` moves an existing system to the `synodeb` names
-by itself, and the transitional packages can be removed afterwards.
+`linux-image-ds923*` and `synology-ds923`, kernels `<version>-ds923`. Their transitional
+packages were published until December 2026; a system still on those names moves over with
+`sudo apt install synodeb linux-image-synodeb`.
 The platform driver was renamed at the same time, from `synology_ds923` to `synology_nas`:
 kernel parameters in `/etc/default/synodeb` (e.g. `synology_nas.spinup_delay=8`) take the new
 prefix.
@@ -32,7 +32,7 @@ reboot. A kernel update is never installed automatically, because it writes the 
 install one is up to you, and staying on a kernel for months is fine. To keep `full-upgrade`
 from installing a new kernel together with the other updates, hold the metapackages of your
 series, e.g. `sudo apt-mark hold linux-image-synodeb-longterm linux-headers-synodeb-longterm`
-(`-stable` for the stable series; `linux-image-synodeb` and the old `-ds923` names follow them),
+(`-stable` for the stable series; `linux-image-synodeb` follows them),
 and `apt-mark unhold` them when you want to update. The repository
 keeps the two newest kernels of each series.
 

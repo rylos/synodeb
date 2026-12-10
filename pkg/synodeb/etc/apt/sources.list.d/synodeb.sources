@@ -1,4 +1,4 @@
-# synodeb: kernel for the Synology DS923+ and the synology-ds923 package
+# synodeb: kernel and hardware support for Synology NAS
 Types: deb
 URIs: https://rylos.github.io/synodeb/debian
 Suites: trixie

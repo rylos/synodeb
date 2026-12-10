@@ -22,7 +22,7 @@ body:
     id: package
     attributes:
       label: synodeb version
-      description: Output of `dpkg-query -W synodeb` (`synology-ds923` before 4.0).
+      description: Output of `dpkg-query -W synodeb`.
   - type: textarea
     id: what
     attributes:

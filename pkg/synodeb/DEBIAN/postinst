@@ -1,12 +1,8 @@
 #!/bin/sh
 set -e
 if [ "$1" = configure ]; then
-    # prev: the version configured before, empty on the first install. synodeb was called
-    # synology-ds923 until 3.5: moving from it is an upgrade (mark written by preinst)
+    # prev: the version configured before, empty on the first install
     prev=${2:-}
-    mig=/var/lib/synodeb/from-synology-ds923
-    [ -n "$prev" ] || [ ! -e $mig ] || prev=3.5
-    rm -f $mig
     # notify.conf may hold tokens and passwords
     chmod 600 /etc/synodeb/notify.conf 2>/dev/null || true
     # amd64-microcode has no update for the R1600 (00810F81): keep it out of the initramfs

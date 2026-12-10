@@ -12,10 +12,9 @@ Unattended-Upgrade::Origins-Pattern {
 };
 // regular expressions on the package name
 Unattended-Upgrade::Package-Blacklist {
-        "linux-image-.*(synodeb|ds923)(-longterm|-stable)?$";
-        "linux-headers-.*(synodeb|ds923)(-longterm|-stable)?$";
+        "linux-image-.*synodeb(-longterm|-stable)?$";
+        "linux-headers-.*synodeb(-longterm|-stable)?$";
         "synodeb$";
-        "synology-ds923$";
 };
 Unattended-Upgrade::Automatic-Reboot "false";
 Unattended-Upgrade::Remove-Unused-Kernel-Packages "false";
