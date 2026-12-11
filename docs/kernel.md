@@ -79,3 +79,14 @@ RAID arrays created by a 7.x kernel record their logical block size in the md su
 stock 6.18 kernel refuses to assemble them. The synodeb longterm kernel carries a small patch
 that reads and keeps that field, so these arrays work with both series. Moving such disks to
 another machine needs a kernel newer than 6.18 there.
+
+## Harmless boot messages
+
+`journalctl -b -p err` shows a few errors on every boot that need no action:
+
+| message | cause |
+|---|---|
+| `integrity: Problem loading X.509 certificate -74`, `Error adding keys to platform keyring UEFI:db` | the certificates in the firmware's UEFI `db` cannot be parsed. They would only be used with Secure Boot, which these units do not have |
+| `md_update_sb: can't update sb for read-only array mdN` | an md array starts read-only until its first write; it then becomes active (`clean` in `mdadm --detail`) |
+| `systemd[1]: bpf-restrict-fs: Failed to load BPF object: No such process` | the kernel is built without debug information, so without BTF. Only `RestrictFileSystems=` in a unit needs it; no unit of Debian trixie or synodeb uses it |
+| `blkmapd: open pipe file /run/rpc_pipefs/nfs/blocklayout failed` | `nfs-blkmap.service` from `nfs-common`, for pNFS block layout, which is not used. Same on any Debian; `sudo systemctl mask nfs-blkmap` silences it |
