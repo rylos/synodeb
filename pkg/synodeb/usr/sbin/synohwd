@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""synohwd — Synology NAS hardware daemon for Debian (DS920+, DS923+, DS423+; DS1522+, DS415+, DS918+ wip).
+"""synohwd — Synology NAS hardware daemon for Debian (DS920+, DS923+, DS423+; DS1522+, DS415+, DS918+, DS220+ wip).
 
 Takes over the hardware management DSM does, using the front-panel microcontroller
 (uP: on the DS923+ the AMD UART at MMIO 0xFEDCA000, AMDI0020:01; on the DS920+ LPSS
@@ -150,6 +150,22 @@ MODEL_FAN_TABLES = {
             "nic": FAN_TABLES["low"]["nic"], "nic_shutdown": FAN_TABLES["low"]["nic_shutdown"],
         },
     },
+    # DS220+ (scemd.xml of DSM 7.3.2): DUAL_MODE_HIGH/LOW, 10 Hz; no M.2 and no NIC sensor,
+    # so "nvme" and "nic" are the DS923+ ones (they never have a reading there)
+    "DS220+": {
+        "high": {
+            "disk": [(0, 20), (41, 30), (46, 50), (50, 70), (53, 99)], "disk_shutdown": 61,
+            "nvme": FAN_TABLES["high"]["nvme"], "nvme_shutdown": FAN_TABLES["high"]["nvme_shutdown"],
+            "cpu": [(0, 20), (60, 70), (70, 99)], "cpu_shutdown": 90,
+            "nic": FAN_TABLES["high"]["nic"], "nic_shutdown": FAN_TABLES["high"]["nic_shutdown"],
+        },
+        "low": {
+            "disk": [(0, 20), (46, 30), (52, 50), (55, 70), (58, 99)], "disk_shutdown": 61,
+            "nvme": FAN_TABLES["low"]["nvme"], "nvme_shutdown": FAN_TABLES["low"]["nvme_shutdown"],
+            "cpu": [(0, 20), (65, 70), (75, 99)], "cpu_shutdown": 90,
+            "nic": FAN_TABLES["low"]["nic"], "nic_shutdown": FAN_TABLES["low"]["nic_shutdown"],
+        },
+    },
     # DS918+ (scemd.xml of DSM 7.3.2): DUAL_MODE_HIGH/LOW, 90 Hz; no NIC sensor
     "DS918+": {
         "high": {
@@ -198,10 +214,15 @@ MODEL_BAYS = {
     "DS918+": {1: ("00:13.0", 0), 2: ("00:13.0", 1), 3: ("00:12.0", 0), 4: ("00:12.0", 1)},
     # bays 1-2 on the ASMedia ASM1061 ports 0, 1 (behind 00:13.0), bays 3-4 on the SoC SATA
     "DS423+": {1: ("00:13.0", 0), 2: ("00:13.0", 1), 3: ("00:12.0", 0), 4: ("00:12.0", 1)},
+    # both bays on the SoC SATA 00:12.0, bay 1 on port 1 and bay 2 on port 0 (model.dtb ata_port)
+    "DS220+": {1: ("00:12.0", 1), 2: ("00:12.0", 0)},
     # bays 1-2 on the SoC SATA 00:18.0 (6 Gbps), bays 3-4 on ports 0, 1 of 00:17.0 (3 Gbps);
     # measured under DSM (#16). The SiI3132 behind 00:01.0 is not a bay
     "DS415+": {1: ("00:18.0", 0), 2: ("00:18.0", 1), 3: ("00:17.0", 0), 4: ("00:17.0", 1)},
 }
+# Fans with a tachometer, per model (the kernel publishes fan1 [and fan2]). Models not listed: 2.
+# DS220+: one fan; a second one read as missing would count as a fan failure every cycle.
+MODEL_FANS = {"DS220+": 1}
 # M.2 slot -> PCIe root port of its NVMe controller, per model (model.dtb power_limit order,
 # as /usr/lib/synodeb/nvme-power-limit). The nvmeX names do not follow the slots (they can
 # swap between boots). Models not listed get no slot map: better none than a wrong one.
@@ -231,6 +252,9 @@ MODEL_LED_DIMMER = {
     "DS920+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x49, 0x3D, 0x2E), "default": 3},
     "DS918+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
+               "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
+    # DS220+: its led_brightness.xml (DSM 7.3.2, bus 1 = SMBus I801 there), the DS918+ values
+    "DS220+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
 }
 
@@ -890,13 +914,13 @@ def int_or_none(v):
     return int(v) if v is not None and v.lstrip("-").isdigit() else None
 
 
-def fans_of(hwmons):
-    """Both fans of each hwmon dir, always: an unreadable tach (attribute missing = no
+def fans_of(hwmons, count=2):
+    """The model's fans (count, MODEL_FANS) of each hwmon dir, always: an unreadable tach (attribute missing = no
     tach GPIO/IRQ, ENODATA = not measured yet after probe) gives alarm None, which
     FanHealth counts as a failure only once it lasts FAN_ALARM_CYCLES cycles."""
     return [{"fan": n, "rpm": int_or_none(read(f"{d}/fan{n}_input")),
              "alarm": int_or_none(read(f"{d}/fan{n}_alarm"))}
-            for d in hwmons for n in (1, 2)]
+            for d in hwmons for n in range(1, count + 1)]
 
 
 class Daemon:
@@ -982,7 +1006,7 @@ class Daemon:
 
     def read_fans(self):
         """[{fan, rpm, alarm}] from hwmon "synology" (tach GPIO 68/69, measured by the kernel)."""
-        return fans_of(synology_hwmon())
+        return fans_of(synology_hwmon(), MODEL_FANS.get(PRODUCT, 2))
 
     def read_current(self):
         r = self.up.query("D")

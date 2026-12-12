@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
  * Synology NAS platform driver (DS923+, the models in syno_dmi[], and the DS415+).
+ * The DS220+ is a two-bay DS920+ (see ds220_gpios).
  *
  * The description below is that of the DS923+ (platform r1000). Other models
  * differ in the GPIO chip and pins, the bay count, the spin-up groups, the I2C
@@ -242,6 +243,26 @@ static struct gpiod_lookup_table ds920_gpios = {
 #define ds423_gpios ds920_gpios
 
 /*
+ * DS220+ (model.dtb of DSM 7.3.2): the first two bays of the DS920+ (power_pin_gpio 20/21,
+ * detect_pin_gpio 35/36, usb vbus 29/30). Its one fan and the disk LED enable are not in
+ * model.dtb: tachometer 39 and enable 17 as on the DS920+, measured on a unit.
+ */
+static struct gpiod_lookup_table ds220_gpios = {
+	.dev_id = DRV_NAME,
+	.table = {
+		GPIO_LOOKUP_IDX(GLK_GPIO, 29, "usb-vbus", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 30, "usb-vbus", 1, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 20, "power", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 21, "power", 1, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 35, "present", 0, GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 36, "present", 1, GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 39, "fan-tach", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 17, "disk-led-ctrl", 0, GPIO_ACTIVE_HIGH),
+		{ }
+	},
+};
+
+/*
  * DS415+: the GPIO numbers of the SoC's legacy block, the same in DSM and in
  * gpio-ich (bank 1: 0-31, bank 2: 32-63). Pin n is bay n: DSM's disk index,
  * which is the bay order of its SATA port map. No USB VBUS.
@@ -369,6 +390,22 @@ static const struct syno_model ds423plus = {
 	.nics = ds423_nics,
 };
 
+/* DSM 7.3.2: eth0 (LAN 1) is 01:00.0, eth1 (LAN 2) is 02:00.0 */
+static const char * const ds220_nics[] = { "0000:01:00.0", "0000:02:00.0", NULL };
+
+/* model.dtb: syno_spinup_group <1 1>, syno_spinup_group_delay 11 */
+static const struct syno_model ds220plus = {
+	.name = "DS220+",
+	.bays = 2,
+	.spinup_groups = "1,1",
+	.spinup_delay = 11,
+	.gpios = &ds220_gpios,
+	.gpio_chip = GLK_GPIO,
+	.rtc_acpi_hid = "RTC35390",
+	.up = UP_LPSS,
+	.nics = ds220_nics,
+};
+
 /* DSM: eth0 (LAN 1) is 00:14.0, eth1 (LAN 2) is 00:14.1 (PCI order, as their placeholder MACs) */
 static const char * const ds415_nics[] = { "0000:00:14.0", "0000:00:14.1", NULL };
 
@@ -411,6 +448,12 @@ struct syno_bay {
 	unsigned int stable;	/* equal raw reads since the change */
 };
 
+/* tachometer pulse counter of one fan, fed by syno_tach_irq */
+struct syno_tach_count {
+	atomic_t n;
+	u64 last_ns;	/* last counted edge */
+};
+
 struct syno {
 	struct device *dev;
 	unsigned int nbays;
@@ -418,7 +461,7 @@ struct syno {
 	struct gpio_desc *vbus[NUM_USB];
 	struct gpio_desc *tach[NUM_FANS];
 	struct gpio_desc *disk_led_ctrl;	/* optional */
-	atomic_t pulses[NUM_FANS];
+	struct syno_tach_count pulses[NUM_FANS];
 	long fan_rpm[NUM_FANS];
 	/*
 	 * Tachometers without an IRQ (DS423+: BIOS M.901.00 leaves GPIO 39/40 in ACPI
@@ -567,9 +610,22 @@ static void syno_bays_poll(struct syno *ds)
 
 /* ---------------------------------------------------------------- fans */
 
+/*
+ * Edges closer than this to the last counted one are glitches: at a low duty the uP chops
+ * the fan supply and the tach line bursts at 0.1-1.4 ms (DS220+ at 15 %: 150 instead of
+ * ~70 edges/s), real edges are >= 6 ms apart below 5000 rpm. 3 ms still counts 10000 rpm.
+ */
+#define TACH_DEBOUNCE_NS	(3 * NSEC_PER_MSEC)
+
 static irqreturn_t syno_tach_irq(int irq, void *data)
 {
-	atomic_inc(data);
+	struct syno_tach_count *c = data;
+	u64 now = ktime_get_ns();
+
+	if (now - c->last_ns < TACH_DEBOUNCE_NS)
+		return IRQ_HANDLED;
+	c->last_ns = now;
+	atomic_inc(&c->n);
 	return IRQ_HANDLED;
 }
 
@@ -616,7 +672,7 @@ static void syno_fans_poll(struct syno *ds)
 	if (elapsed < 2 * HZ)
 		return;
 	for (i = 0; i < NUM_FANS; i++) {
-		long n = atomic_xchg(&ds->pulses[i], 0);
+		long n = atomic_xchg(&ds->pulses[i].n, 0);
 
 		polled |= ds->tach_polled[i];
 		if (ds->tach[i] && !ds->tach_polled[i])
@@ -1430,6 +1486,14 @@ static const struct dmi_system_id syno_dmi[] = {
 			DMI_EXACT_MATCH(DMI_PRODUCT_NAME, "DS423+"),
 		},
 		.driver_data = (void *)&ds423plus,
+	},
+	{
+		/* BIOS M.312.00: vendor "Synology", as on the DS920+ */
+		.matches = {
+			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Synology"),
+			DMI_EXACT_MATCH(DMI_PRODUCT_NAME, "DS220+"),
+		},
+		.driver_data = (void *)&ds220plus,
 	},
 	{ }
 };
