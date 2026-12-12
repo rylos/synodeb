@@ -448,6 +448,12 @@ struct syno_bay {
 	unsigned int stable;	/* equal raw reads since the change */
 };
 
+/* tachometer pulse counter of one fan, fed by syno_tach_irq */
+struct syno_tach_count {
+	atomic_t n;
+	u64 last_ns;	/* last counted edge */
+};
+
 struct syno {
 	struct device *dev;
 	unsigned int nbays;
@@ -455,7 +461,7 @@ struct syno {
 	struct gpio_desc *vbus[NUM_USB];
 	struct gpio_desc *tach[NUM_FANS];
 	struct gpio_desc *disk_led_ctrl;	/* optional */
-	atomic_t pulses[NUM_FANS];
+	struct syno_tach_count pulses[NUM_FANS];
 	long fan_rpm[NUM_FANS];
 	/*
 	 * Tachometers without an IRQ (DS423+: BIOS M.901.00 leaves GPIO 39/40 in ACPI
@@ -604,9 +610,22 @@ static void syno_bays_poll(struct syno *ds)
 
 /* ---------------------------------------------------------------- fans */
 
+/*
+ * Edges closer than this to the last counted one are glitches: at a low duty the uP chops
+ * the fan supply and the tach line bursts at 0.1-1.4 ms (DS220+ at 15 %: 150 instead of
+ * ~70 edges/s), real edges are >= 6 ms apart below 5000 rpm. 3 ms still counts 10000 rpm.
+ */
+#define TACH_DEBOUNCE_NS	(3 * NSEC_PER_MSEC)
+
 static irqreturn_t syno_tach_irq(int irq, void *data)
 {
-	atomic_inc(data);
+	struct syno_tach_count *c = data;
+	u64 now = ktime_get_ns();
+
+	if (now - c->last_ns < TACH_DEBOUNCE_NS)
+		return IRQ_HANDLED;
+	c->last_ns = now;
+	atomic_inc(&c->n);
 	return IRQ_HANDLED;
 }
 
@@ -653,7 +672,7 @@ static void syno_fans_poll(struct syno *ds)
 	if (elapsed < 2 * HZ)
 		return;
 	for (i = 0; i < NUM_FANS; i++) {
-		long n = atomic_xchg(&ds->pulses[i], 0);
+		long n = atomic_xchg(&ds->pulses[i].n, 0);
 
 		polled |= ds->tach_polled[i];
 		if (ds->tach[i] && !ds->tach_polled[i])
