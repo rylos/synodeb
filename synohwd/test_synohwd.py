@@ -424,6 +424,7 @@ with tempfile.TemporaryDirectory() as d:
           fh_.update([f["alarm"] for f in fans], 0), False)
     check("unreadable tach: 2 cycles = failure", fh_.update([f["alarm"] for f in fans], 20), True)
     check("no platform hwmon: no fans", m.fans_of([]), [])
+    check("one-fan model (DS220+): only fan1", [f["fan"] for f in m.fans_of([d], m.MODEL_FANS["DS220+"])], [1])
 
 # --- config validation ---
 check("conf defaults", m.validate_conf({}), m.DEFAULTS)

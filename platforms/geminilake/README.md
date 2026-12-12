@@ -1,7 +1,20 @@
 # Platform geminilake (Intel Celeron J4025/J4125, Gemini Lake)
 
-Models: DS920+ (supported), DS423+ (community). Board files: `boards/ds920plus.conf`,
-`boards/ds423plus.conf`.
+Models: DS920+ (supported), DS423+ (community), DS220+ (wip). Board files:
+`boards/ds920plus.conf`, `boards/ds423plus.conf`, `boards/ds220plus.conf`.
+
+DS220+ (read under DSM 7.3.2, BIOS Insyde M.312.00, DMI "Synology" / "DS220+"): two bays,
+Celeron J4025. model.dtb: bay power 20/21, presence 35/36 (the first two DS920+ bays), USB VBUS
+29/30, spin-up groups <1 1>, delay 11, disk LEDs lp3943 (syno_led0-3). Both bays on the SoC
+AHCI 00:12.0, bay 1 on port 1 and bay 2 on port 0. The same UARTs (microcontroller 00:18.0,
+console 00:18.2), RTC35390, LED3943 and DOM (FAT 10EE-589C, ext2 45e5b07d-...) as the DS920+.
+NICs 2x RTL8168, LAN 1 = 01:00.0, LAN 2 = 02:00.0. One fan; its tachometer (39) and the disk
+LED enable (17) are not in model.dtb, taken from the DS920+ and measured on a unit under Debian:
+39 is the only pad whose RX state follows the fan, the disk LEDs light with 17 high. The bay map
+is measured too: bay 1 (left) = ata2 (port 1), bay 2 = ata1 (port 0). Console on J5, LPSS UART 2
+= ttyS1 under Debian (console=ttyS1; console=uart8250,mmio32,0xa1217000 hangs the boot, see the
+board file). No M.2. Fan curves from its scemd.xml, LED dimmer values from its led_brightness.xml (those of the
+DS918+). Driver table `ds220plus`; leds-synology-lp3943 registers two bays there.
 
 DS423+ (measured under DSM 7.4.1, BIOS M.901.00): its model.dtb has the DS920+ pins (bay
 power 20-23, presence 35-38, USB VBUS 29/30), and GPIO 17 and 39/40 are set up the same way
