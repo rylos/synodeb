@@ -17,6 +17,8 @@
 # install options: --yes (no questions), --network dsm|dhcp, --hostname NAME,
 #   --lang en|it|de|fr|es|nl|pt (installed system), --backup-dir DIR, --local DIR (installer files from DIR
 #   instead of the download), --repo URL (apt repository for the installed system),
+#   --boot direct|stage1 (how the installed Debian boots: direct, the default, or stage1, a small
+#   kernel on the DOM that starts the installed kernel with kexec; see docs/usage.md),
 #   --replace-debian (if the DOM has no room for the installer next to an installed Debian,
 #   remove that Debian's kernels from the DOM instead of stopping), --experimental (allow a
 #   model whose support is work in progress: not tested on the hardware yet).
@@ -53,6 +55,7 @@ model_profile() { # model (from syno_hw_version)
         P1_MIN=16777216 P2_MIN=67108864
         LOADER=grub2 P2FS=ext2
         CONSOLE='console=tty0 console=uart8250,mmio32,0xfedc9000,115200n8'
+        BOOT_METHODS='direct stage1'
         ;;
     DS415+)
         MODEL=DS415+ PLATFORM=avoton TIER=wip BAYS=4
@@ -62,6 +65,7 @@ model_profile() { # model (from syno_hw_version)
         P1_MIN=16000000 P2_MIN=67108864
         LOADER=grub-legacy P2FS=vfat
         CONSOLE='console=tty0 console=ttyS0,115200n8'
+        BOOT_METHODS='direct stage1'
         ;;
     DS423+)
         MODEL=DS423+ PLATFORM=geminilake TIER=community BAYS=4
@@ -71,6 +75,7 @@ model_profile() { # model (from syno_hw_version)
         P1_MIN=16777216 P2_MIN=67108864
         LOADER=grub2 P2FS=ext2
         CONSOLE=console=tty0
+        BOOT_METHODS='direct stage1'
         ;;
     DS918+)
         MODEL=DS918+ PLATFORM=apollolake TIER=wip BAYS=4
@@ -80,6 +85,7 @@ model_profile() { # model (from syno_hw_version)
         P1_MIN=16777216 P2_MIN=67108864
         LOADER=grub2 P2FS=ext2
         CONSOLE=console=tty0
+        BOOT_METHODS='direct stage1'
         ;;
     DS920+)
         MODEL=DS920+ PLATFORM=geminilake TIER=supported BAYS=4
@@ -89,6 +95,7 @@ model_profile() { # model (from syno_hw_version)
         P1_MIN=16777216 P2_MIN=67108864
         LOADER=grub2 P2FS=ext2
         CONSOLE=console=tty0
+        BOOT_METHODS='direct stage1'
         ;;
     DS923+)
         MODEL=DS923+ PLATFORM=r1000 TIER=supported BAYS=4
@@ -98,6 +105,7 @@ model_profile() { # model (from syno_hw_version)
         P1_MIN=16777216 P2_MIN=67108864
         LOADER=grub2 P2FS=ext2
         CONSOLE='console=tty0 console=uart8250,mmio32,0xfedc9000,115200n8'
+        BOOT_METHODS='direct stage1'
         ;;
     *) return 1 ;;
     esac
@@ -402,6 +410,9 @@ show_status() { # conf mounted dir of synoboot2
     if [ -d "$2/synodeb" ]; then
         say "Files in synoboot2:/synodeb:"; ls -la "$2/synodeb" | sed 1d | sed 's/^/  /'
     fi
+    if [ -f "$2/synodeb/METHOD" ] && [ "$(cat "$2/synodeb/METHOD")" = stage1 ]; then
+        say "Debian boot method: stage1 (the files in /synodeb are the stage-1 kernel that starts the installed one)"
+    fi
     say "Free space on synoboot2: $(df -Pk "$2" | awk 'NR == 2 { print $4 }') KB"
 }
 
@@ -453,6 +464,7 @@ cmd_install() {
     if [ "$TIER" = wip ] && [ "$EXPERIMENTAL" != 1 ]; then
         die "synodeb support for the $MODEL is work in progress: not tested on the hardware yet. Add --experimental to install it anyway, at your own risk"
     fi
+    case " $BOOT_METHODS " in *" ${BOOT:-direct} "*) ;; *) die "--boot $BOOT: not available for the $MODEL (boot methods: $BOOT_METHODS)" ;; esac
     dsm_net
     HOST=${HOSTNAME_OPT:-$(hostname | tr 'A-Z_' 'a-z-' | tr -cd 'a-z0-9-' | sed 's/^-*//; s/-*$//' | cut -c1-63)}
     valid_host "$HOST" || HOST=debian
@@ -562,7 +574,7 @@ cmd_install() {
     {
         if [ $keep = 1 ]; then drop_installer "$C"; else strip_conf "$C.dsm"; fi
         echo "$BEGIN (written by synodeb-setup.sh)"
-        args="$CONSOLE debian-installer/language=en debian-installer/country=$COUNTRY debian-installer/locale=$LOCALE keyboard-configuration/xkb-keymap=$KEYMAP netcfg/get_hostname=$HOST netcfg/hostname=$HOST $net network-console/password=$PW network-console/password-again=$PW${REPO:+ synodeb.repo=$REPO}"
+        args="$CONSOLE debian-installer/language=en debian-installer/country=$COUNTRY debian-installer/locale=$LOCALE keyboard-configuration/xkb-keymap=$KEYMAP netcfg/get_hostname=$HOST netcfg/hostname=$HOST $net network-console/password=$PW network-console/password-again=$PW${REPO:+ synodeb.repo=$REPO}${BOOT:+ synodeb.boot=$BOOT}"
         if [ "$(lg)" = 1 ]; then
             # as SYNOLOGY_2: synoboot2 is (hd0,1); 'vender /vender show' adds sn= and macs=
             printf 'title INSTALLER\n\troot (hd0,1)\n\tvender /vender show\n\tkernel /synodeb/installer.vmlinuz %s\n\tinitrd /synodeb/installer.img\n' "$args"
@@ -772,7 +784,7 @@ cmd_restore() {
 }
 
 # ---------------------------------------------------------------- main
-YES=0 REPLACE=0 EXPERIMENTAL=0 NETWORK='' HOSTNAME_OPT='' LANG_OPT='' BACKUP_DIR='' LOCAL='' REPO='' BACKUP=''
+YES=0 REPLACE=0 EXPERIMENTAL=0 NETWORK='' HOSTNAME_OPT='' LANG_OPT='' BACKUP_DIR='' LOCAL='' REPO='' BOOT='' BACKUP=''
 
 # one line about the DOM for the menu header
 summary() {
@@ -840,7 +852,7 @@ while [ $# -gt 0 ]; do
     --yes|-y) YES=1 ;;
     --replace-debian) REPLACE=1 ;;
     --experimental) EXPERIMENTAL=1 ;;
-    --network|--hostname|--lang|--backup-dir|--local|--repo)
+    --network|--hostname|--lang|--backup-dir|--local|--repo|--boot)
         optval "$@"
         case "$1" in
         --network) NETWORK=$2 ;;
@@ -849,6 +861,8 @@ while [ $# -gt 0 ]; do
         --lang) LANG_OPT=$2 ;;
         --backup-dir) BACKUP_DIR=$2 ;;
         --local) LOCAL=$2 ;;
+        --boot) BOOT=$2
+            case "$2" in direct|stage1) ;; *) die "--boot $2: direct or stage1" ;; esac ;;
         --repo) REPO=$2
             valid_repo "$2" || die "--repo $2: an http:// or https:// URL without spaces, quotes or shell characters" ;;
         esac

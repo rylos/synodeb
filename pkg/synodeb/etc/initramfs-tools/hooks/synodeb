@@ -13,10 +13,15 @@ prereqs() { echo "$PREREQ"; }
 case "$1" in prereqs) prereqs; exit 0 ;; esac
 . /usr/share/initramfs-tools/hook-functions
 
-manual_add_modules xhci_pci xhci_hcd usb_storage uas sd_mod \
+# ehci: on the Avoton models (DS2415+ measured) the DOM is on the EHCI controller (00:16.0), not xHCI
+manual_add_modules xhci_pci xhci_hcd ehci_pci ehci_hcd usb_storage uas sd_mod \
     ahci libahci nvme vfat nls_cp437 nls_ascii wdat_wdt
 copy_exec /usr/sbin/blkid /sbin
 copy_exec /usr/bin/sed /bin
+# grep and rm for synodeb-trial: without busybox (not a dependency) the initramfs has the klibc tools only,
+# which have neither (DS2415+: "synodeb-trial: grep: not found", the trial never ran)
+copy_exec /usr/bin/grep /bin
+copy_exec /usr/bin/rm /bin
 # while installing, the kernel can be configured before dpkg has put this package's
 # conffiles in place: without the file this is skipped (the trigger rebuilds it later)
 if [ -f /etc/modprobe.d/synodeb.conf ]; then

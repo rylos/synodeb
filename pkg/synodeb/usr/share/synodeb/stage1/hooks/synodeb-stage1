@@ -1,0 +1,23 @@
+#!/bin/sh
+# synodeb stage-1 initramfs: what the installed system's initramfs has (/etc/initramfs-tools/hooks/synodeb
+# and the scripts it relies on) plus kexec and the script that starts the installed kernel.
+# Run by mkinitramfs -d (a copy of /usr/share/synodeb/stage1 with the scripts of the installed system added by
+# synodeb-dom stage1-update); it does not run for the
+# normal initramfs of the installed kernels.
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0 ;; esac
+. /usr/share/initramfs-tools/hook-functions
+
+[ -x /usr/sbin/kexec ] || { echo "E: synodeb stage1: /usr/sbin/kexec missing: install kexec-tools" >&2; exit 1; }
+copy_exec /usr/sbin/kexec /sbin
+# rm for the kernel trial (cancel_trial): klibc has none, and busybox may not be installed
+copy_exec /usr/bin/rm /bin
+# The scripts of the installed system (the btrfs degraded mount, the kernel trial of the DOM) are not copied
+# here: synodeb-dom stage1-update puts them in the configuration directory it gives to mkinitramfs -d, because
+# only scripts found there get a place in the run order (scripts/*/ORDER).
+# DOM drivers (USB, vfat), blkid, sed, modprobe configuration, cleanup: the installed system's hook
+if [ -x /etc/initramfs-tools/hooks/synodeb ]; then
+    /etc/initramfs-tools/hooks/synodeb || exit 1
+fi
+exit 0

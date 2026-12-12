@@ -23,8 +23,10 @@ END = "### boards end"
 KEYS = ("MODEL", "PLATFORM", "TIER", "BAYS", "CONSOLE", "DOM_LOADER", "DOM_P2_FS",
         "DOM_FAT_ID", "DOM_EXT_UUID", "DOM_P1_MIN", "DOM_P2_MIN")
 # optional: how /usr/lib/synodeb/board finds a model whose DMI product name is a placeholder
-# (or missing): DMI_PRODUCT and PCI_DEVICE, PCI devices that must all be present
-OPTIONAL = ("DMI_PRODUCT", "PCI_DEVICE")
+# (or missing): DMI_PRODUCT and PCI_DEVICE, PCI devices that must all be present;
+# BOOT_METHODS: the boot methods checked on the board (missing: direct only)
+OPTIONAL = ("DMI_PRODUCT", "PCI_DEVICE", "BOOT_METHODS")
+METHODS = ("direct", "stage1")
 TIERS = ("supported", "community", "wip")
 LOADERS = ("grub2", "grub-legacy")      # syntax of SynoBootLoader.conf
 P2_FS = ("ext2", "vfat")
@@ -67,6 +69,9 @@ def load(path):
         sys.exit(f"{path}: DOM_EXT_UUID given for a FAT synoboot2")
     if board["DOM_LOADER"] == "grub2" and board["DOM_P2_FS"] != "ext2":
         sys.exit(f"{path}: the GRUB 2 entries are written for an ext2 synoboot2 only")
+    methods = board.get("BOOT_METHODS", "direct").split()
+    if not methods or methods[0] != "direct" or any(m not in METHODS for m in methods) or len(set(methods)) != len(methods):
+        sys.exit(f"{path}: BOOT_METHODS is a list of {', '.join(METHODS)}, starting with direct (the default)")
     if board.get("PCI_DEVICE") and not re.fullmatch(r"[0-9a-f]{4}:[0-9a-f]{4}( [0-9a-f]{4}:[0-9a-f]{4})*",
                                                     board["PCI_DEVICE"]):
         sys.exit(f"{path}: PCI_DEVICE is not a list of vendor:device (lowercase hex, one space apart)")
@@ -109,6 +114,7 @@ def block(boards):
                 f"        P1_MIN={b['DOM_P1_MIN']} P2_MIN={b['DOM_P2_MIN']}",
                 f"        LOADER={q(b['DOM_LOADER'])} P2FS={q(b['DOM_P2_FS'])}",
                 f"        CONSOLE={q(b['CONSOLE'])}",
+                f"        BOOT_METHODS={q(b.get('BOOT_METHODS', 'direct'))}",
                 "        ;;"]
     out += ["    *) return 1 ;;",
             "    esac",

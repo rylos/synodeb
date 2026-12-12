@@ -107,7 +107,21 @@ if dom_mount 2; then
     rm -f $DOM_MNT/synodeb/installer.img $DOM_MNT/synodeb/installer.vmlinuz
     dom_umount || fail "could not unmount the DOM"
 fi
-chroot_run synodeb-dom sync >> $LOG 2>&1 || fail "synodeb-dom sync"
+if [ "$(cmdline_arg synodeb.boot)" = stage1 ]; then
+    # boot method stage1: the installed kernels go to /boot/stage2 on the disks, a stage-1 pair
+    # (kernel and a small initramfs that starts the installed kernel with kexec) to the DOM
+    step "boot method stage1: kexec-tools, stage-1 initramfs"
+    chroot_run apt-get -y install kexec-tools >> $LOG 2>&1 || fail "installing kexec-tools"
+    if grep -q '^BOOT_METHOD=' $T/etc/default/synodeb; then
+        sed -i 's/^BOOT_METHOD=.*/BOOT_METHOD="stage1"/' $T/etc/default/synodeb
+    else
+        echo 'BOOT_METHOD="stage1"' >> $T/etc/default/synodeb
+    fi
+    chroot_run synodeb-dom sync >> $LOG 2>&1 || fail "synodeb-dom sync"
+    chroot_run synodeb-dom stage1-update >> $LOG 2>&1 || fail "synodeb-dom stage1-update"
+else
+    chroot_run synodeb-dom sync >> $LOG 2>&1 || fail "synodeb-dom sync"
+fi
 chroot_run synodeb-dom setup >> $LOG 2>&1 || fail "synodeb-dom setup"
 chroot_run synodeb-dom status >> $LOG 2>&1 || true
 
