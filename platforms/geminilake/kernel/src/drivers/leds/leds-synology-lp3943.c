@@ -22,6 +22,7 @@
  */
 
 #include <linux/acpi.h>
+#include <linux/dmi.h>
 #include <linux/i2c.h>
 #include <linux/leds.h>
 #include <linux/module.h>
@@ -33,9 +34,9 @@
 #define LP3943_OFF	0x0
 #define LP3943_ON	0x1
 
-static unsigned int bays = 4;
+static unsigned int bays;
 module_param(bays, uint, 0444);
-MODULE_PARM_DESC(bays, "Number of bays (two LEDs each, at most 8)");
+MODULE_PARM_DESC(bays, "Number of bays (two LEDs each, at most 8; default: 2 on the DS220+, else 4)");
 
 struct lp3943_led {
 	struct led_classdev cdev;
@@ -95,7 +96,9 @@ static int lp3943_probe(struct i2c_client *client)
 {
 	struct device *dev = &client->dev;
 	struct lp3943 *chip;
-	unsigned int i, n = min(bays, LP3943_OUTPUTS / 2) * 2;
+	/* DS220+: two bays (model.dtb syno_led0-3); its outputs 4-7 are left alone */
+	unsigned int nbays = bays ?: (dmi_match(DMI_PRODUCT_NAME, "DS220+") ? 2 : 4);
+	unsigned int i, n = min(nbays, LP3943_OUTPUTS / 2) * 2;
 	int ret;
 
 	if (!i2c_check_functionality(client->adapter, I2C_FUNC_SMBUS_BYTE_DATA))
