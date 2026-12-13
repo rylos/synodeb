@@ -240,6 +240,15 @@ with tempfile.TemporaryDirectory() as d:
     shown = {}
     dm.led_step(shown, 255)
     check("led_step no presence pin, no disk", leds()[1], ("none", "0", "0"))
+    os.rename(m.LEDS, f"{d}/leds-later")                  # LED driver not bound yet
+    shown = {}
+    dm.led_step(shown, 255)
+    check("led_step without LEDs: nothing marked as set", shown, {})
+    os.rename(f"{d}/leds-later", m.LEDS)
+    with open(f"{m.LEDS}/syno:orange:disk3/brightness", "w") as fh:
+        fh.write("9")                                         # power-on state
+    dm.led_step(shown, 255)
+    check("led_step: LEDs that appear later are set", leds()[3], ("none", "255", "0"))
 
 # --- synohwd send without the daemon ---
 with tempfile.TemporaryDirectory() as d:

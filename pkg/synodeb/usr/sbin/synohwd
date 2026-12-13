@@ -1111,24 +1111,27 @@ class Daemon:
                  alarm, self.conf["wol"], self.conf["ac_recovery"])
 
     def led(self, bay, color, value):
-        write(f"{LEDS}/syno:{color}:disk{bay}/brightness", value)
+        return write(f"{LEDS}/syno:{color}:disk{bay}/brightness", value)
 
     def apply_led(self, bay, target, on):
-        """Set one bay. The trigger is written before the brightness: writing 0 to
-        'brightness' detaches any trigger (Linux LED class), a non-zero value keeps it,
-        so dimming (led_brightness < 255) also works with the activity trigger."""
+        """Set one bay; False if a write failed. The trigger is written before the
+        brightness: writing 0 to 'brightness' detaches any trigger (Linux LED class), a
+        non-zero value keeps it, so dimming (led_brightness < 255) also works with the
+        activity trigger."""
         trig, green, orange = target
         g = f"{LEDS}/syno:green:disk{bay}"
         if trig != "none" and trig not in read(f"{g}/trigger", "").replace("[", " ").replace("]", " ").split():
             log.warning("LED trigger %s missing (kernel without CONFIG_ATA_LEDS?): "
                         "bay %d green steady", trig, bay)
             trig = "none"
-        write(f"{g}/trigger", trig)
+        ok = write(f"{g}/trigger", trig)
         if trig == "none" or on != 255:
-            self.led(bay, "green", on if green else 0)
-        self.led(bay, "orange", on if orange else 0)
+            ok = self.led(bay, "green", on if green else 0) and ok
+        return self.led(bay, "orange", on if orange else 0) and ok
 
     def led_step(self, shown, on):
+        """A bay is set again only when its target changes, or until it was set: the LEDs
+        may appear after synohwd starts (their I2C bus driver loaded late)."""
         disks = bay_disks()
         for bay in sorted(BAYS):
             dev, ata = disks.get(bay, (None, None))
@@ -1136,8 +1139,10 @@ class Daemon:
             st = read(f"{SYS_BLOCK}/{dev}/device/state") if dev else None
             target = led_target(present, dev, ata, st)
             if shown.get(bay) != target:
-                self.apply_led(bay, target, on)
-                shown[bay] = target
+                if self.apply_led(bay, target, on):
+                    shown[bay] = target
+                else:
+                    shown.pop(bay, None)
 
     def led_loop(self):
         """Disk LEDs at 1 Hz: the I/O blinking is done by the kernel (trigger ataN)."""
