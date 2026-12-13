@@ -1,6 +1,6 @@
 {
  "format": 1,
- "generated": "2026-12-10T23:41:32Z",
+ "generated": "2026-12-13T11:01:26Z",
  "series": {
   "longterm": {
    "branch": "6.18",
@@ -12,6 +12,23 @@
   }
  },
  "kernels": [
+  {
+   "release": "6.18.67-23-synodeb",
+   "series": "longterm",
+   "upstream": "6.18.67",
+   "package": "linux-image-6.18.67-23-synodeb",
+   "version": "6.18.67-23",
+   "published": "2026-12-13T11:01:26Z",
+   "available": true,
+   "changelog": "https://cdn.kernel.org/pub/linux/kernel/v6.x/ChangeLog-6.18.67",
+   "previous": "6.18.67-22-synodeb",
+   "changes": [
+    "synology_nas: debounce the tachometer IRQ (3 ms)",
+    "DS220+ (geminilake, wip): board file, kernel table, LED bays, synohwd",
+    "Drop the transitional ds923 packages; synodeb 4.19"
+   ],
+   "cves": []
+  },
   {
    "release": "7.3.8-23-synodeb",
    "series": "stable",
@@ -404,7 +421,8 @@
     "CVE-2026-145919",
     "CVE-2026-145920",
     "CVE-2026-145921",
-    "CVE-2026-145922"
+    "CVE-2026-145922",
+    "CVE-2026-145928"
    ]
   },
   {
@@ -414,7 +432,7 @@
    "package": "linux-image-6.18.67-21-synodeb",
    "version": "6.18.67-21",
    "published": "2026-12-07T10:53:36Z",
-   "available": true,
+   "available": false,
    "changelog": "https://cdn.kernel.org/pub/linux/kernel/v6.x/ChangeLog-6.18.67",
    "previous": "6.18.66-20-synodeb",
    "changes": [
@@ -744,7 +762,8 @@
     "CVE-2026-145919",
     "CVE-2026-145920",
     "CVE-2026-145921",
-    "CVE-2026-145922"
+    "CVE-2026-145922",
+    "CVE-2026-145928"
    ]
   },
   {
@@ -8187,6 +8206,7 @@
   "CVE-2026-145920": "gve: Block invalid ring sizes when device options are 0",
   "CVE-2026-145921": "gve: Fix race between stats query and queue reconfig",
   "CVE-2026-145922": "mm/page_alloc: retry allocations that raced with a zonelist rebuild",
+  "CVE-2026-145928": "fbdev: smscufx: allocate the size advertised in smem_len",
   "CVE-2026-23377": "ice: change XDP RxQ frag_size from DMA write length to xdp.frame_sz",
   "CVE-2026-43042": "mpls: add seqcount to protect the platform_label{,s} pair",
   "CVE-2026-46153": "8021q: delete cleared egress QoS mappings",

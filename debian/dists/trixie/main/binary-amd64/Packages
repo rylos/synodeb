@@ -183,26 +183,6 @@ Description: network UPS tools - client library
  .
  This package provides the shared client library.
 
-Package: linux-headers-6.18.67-21-synodeb
-Architecture: amd64
-Version: 6.18.67-21
-Priority: optional
-Section: kernel
-Source: linux-upstream
-Maintainer: synodeb <synodeb@synodeb>
-Installed-Size: 55619
-Filename: pool/main/linux-headers-6.18.67-21-synodeb_6.18.67-21_amd64.deb
-Size: 9482680
-MD5sum: 18889ffb618bb3fad79f97be8ffc995e
-SHA1: 28aaa1f3c71fc4f5e194004155dfe5cc926076a2
-SHA256: 71237ad22191845d651d3b0bf6d691dcd9cf3a41c8a51b61726a20ccbfa200c1
-SHA512: ac5c3487ebf0a3b93370210678d36fba9a840a2be53c52ba91f4122b47492c0c53b6066eae1e0e58c10364af4be1595875752973ab2a67fca4986e887f8fc37f
-Homepage: https://www.kernel.org/
-Description: Linux kernel headers for 6.18.67-21-synodeb on amd64
- This package provides kernel header files for 6.18.67-21-synodeb on amd64
- .
- This is useful for people who need to build external modules
-
 Package: linux-headers-6.18.67-22-synodeb
 Architecture: amd64
 Version: 6.18.67-22
@@ -220,6 +200,26 @@ SHA512: 561a03c91586f6642ee07398ea2dff0b9a405ae690f2432000804808c398a82f9350f331
 Homepage: https://www.kernel.org/
 Description: Linux kernel headers for 6.18.67-22-synodeb on amd64
  This package provides kernel header files for 6.18.67-22-synodeb on amd64
+ .
+ This is useful for people who need to build external modules
+
+Package: linux-headers-6.18.67-23-synodeb
+Architecture: amd64
+Version: 6.18.67-23
+Priority: optional
+Section: kernel
+Source: linux-upstream
+Maintainer: synodeb <synodeb@synodeb>
+Installed-Size: 55619
+Filename: pool/main/linux-headers-6.18.67-23-synodeb_6.18.67-23_amd64.deb
+Size: 9481892
+MD5sum: e126ae6a10607ea13f81a4c768fa3a01
+SHA1: 03b4747a50ebe9bef14f51a09691ef73916db1a3
+SHA256: 6cc9bad53faf8f00a09dcf2e69e7e9fce700926144cc122ba565bb3c0c68240f
+SHA512: e0e0e29348cb1bb4f1152a9682cd075f3dff710540ffd8e69bfe4da19608ac4085a081042cc4203e8352e5c85dc6bb877c5256a767105b5a7179c309bc0c2e6f
+Homepage: https://www.kernel.org/
+Description: Linux kernel headers for 6.18.67-23-synodeb on amd64
+ This package provides kernel header files for 6.18.67-23-synodeb on amd64
  .
  This is useful for people who need to build external modules
 
@@ -265,17 +265,17 @@ Description: Linux kernel headers for 7.3.8-23-synodeb on amd64
 
 Package: linux-headers-synodeb-longterm
 Architecture: amd64
-Version: 6.18.67-22
+Version: 6.18.67-23
 Priority: optional
 Section: kernel
 Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
-Depends: linux-headers-6.18.67-22-synodeb (= 6.18.67-22)
-Filename: pool/main/linux-headers-synodeb-longterm_6.18.67-22_amd64.deb
+Depends: linux-headers-6.18.67-23-synodeb (= 6.18.67-23)
+Filename: pool/main/linux-headers-synodeb-longterm_6.18.67-23_amd64.deb
 Size: 816
-MD5sum: 0008d484a6b9d13b6859490b6bf2654e
-SHA1: bc359cb717980d22ffc7556b745eabecc6875399
-SHA256: 1aa9babca6b1605466bd6622abd4d4f698e7f1b28873bed6ad367acb24ed1016
-SHA512: 56e4934280baa7e40cc2247a24d00cd84568b2aa3182e45487a77ba78d089516f794e487ec500d6ce611aac20b0f7ac75908cde3a83a63b0a32e002a7e45d2a5
+MD5sum: b0035b1dd8b02145e5ba3950a532db45
+SHA1: af47c2b161e49d998845b3571b329cf4d9f290ea
+SHA256: 98134cce63af55a3b2176165fc091441818da559a8ee75f56d0fba80bc873235
+SHA512: 0d57db6bba07fb4dcaf9119c2b8a0b3dbf208d3133c3ed38676301a4c7d4d21e82dff3d8eb8f36f6b209a2e03cc30e980510bc174e3e12f9eddb55c3e1d518d2
 Description: Linux kernel for Synology NAS, synodeb (headers, longterm series)
  Depends on the latest synodeb kernel headers package of the longterm series (6.18).
 
@@ -297,39 +297,20 @@ Description: Linux kernel for Synology NAS, synodeb (headers, stable series)
 
 Package: linux-headers-synodeb
 Architecture: amd64
-Version: 6.18.67-22
+Version: 6.18.67-23
 Priority: optional
 Section: kernel
 Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
-Depends: linux-headers-synodeb-longterm (= 6.18.67-22)
-Filename: pool/main/linux-headers-synodeb_6.18.67-22_amd64.deb
+Depends: linux-headers-synodeb-longterm (= 6.18.67-23)
+Filename: pool/main/linux-headers-synodeb_6.18.67-23_amd64.deb
 Size: 832
-MD5sum: b0975b9e60528da01214fe81a38b801b
-SHA1: b4d28081261350820d83549277c2ee52defc00f1
-SHA256: d14bf0e3f03f486ed2522f9c3544a7bbfac253ea1afc7865cdbd9fd12c8532e0
-SHA512: 60d48a1a67214554209168cfb652b5f19c9ef062d26a4edafa1bbc4e65f8d427320a594c891fda53a7c267c6710fa5985457373960a3f58586e32846bca3c92b
+MD5sum: 6dda61a64a3a91d1f891beb915acf7c6
+SHA1: b598d700a607bad1b1aa1f8376557afc915aee54
+SHA256: 705364aa9653f821b64cd61b4ee8f918bb39481625454374779cf426e59864d9
+SHA512: 761668467c9f385a6771d0875b7e5b1021ecd59ab147f3e06969390dbaea028021ca497f728598044b0326dc8d4ab73cba4eaffaf6bd3fa81ddb23c4797293f7
 Description: Linux kernel for Synology NAS, synodeb (headers, default)
  Depends on the synodeb kernel of the longterm series. For the newest stable series
  install linux-headers-synodeb-stable instead.
-
-Package: linux-image-6.18.67-21-synodeb
-Architecture: amd64
-Version: 6.18.67-21
-Priority: optional
-Section: kernel
-Source: linux-upstream
-Maintainer: synodeb <synodeb@synodeb>
-Installed-Size: 61216
-Filename: pool/main/linux-image-6.18.67-21-synodeb_6.18.67-21_amd64.deb
-Size: 51542436
-MD5sum: 84ee472be57d297216419ba5dd9e7365
-SHA1: 75b514fd85598c8adfc6c39993c4ef5fe68744f5
-SHA256: 09384a572ab30f7e44d6483d454feef1381f1a58c4f1d6ab35959159216844a9
-SHA512: 0f27c8cfd73fdb7861b91289155327461fbba4375ad81a8f15970f3c196b08f7a24c5c689ce799a4433abc28c3a4b90a7b29edd84acaf0c5d03c8b6fe08d16cc
-Homepage: https://www.kernel.org/
-Description: Linux kernel, version 6.18.67-21-synodeb
- This package contains the Linux kernel, modules and corresponding other
- files, version: 6.18.67-21-synodeb.
 
 Package: linux-image-6.18.67-22-synodeb
 Architecture: amd64
@@ -349,6 +330,25 @@ Homepage: https://www.kernel.org/
 Description: Linux kernel, version 6.18.67-22-synodeb
  This package contains the Linux kernel, modules and corresponding other
  files, version: 6.18.67-22-synodeb.
+
+Package: linux-image-6.18.67-23-synodeb
+Architecture: amd64
+Version: 6.18.67-23
+Priority: optional
+Section: kernel
+Source: linux-upstream
+Maintainer: synodeb <synodeb@synodeb>
+Installed-Size: 61241
+Filename: pool/main/linux-image-6.18.67-23-synodeb_6.18.67-23_amd64.deb
+Size: 51553720
+MD5sum: 1486a2d57baf33266d32246e3e28a1ac
+SHA1: 1bff615a2f77e1cb07db281544482ab1ded1e550
+SHA256: 1442cf55d4cedeede76743cb3cb50077bd056d91deedddb871124a4b02a4804d
+SHA512: 020446d2bcaf3a8ce7fb69d8c30f8c5c143f4fd5cdb8f0cb81667b05cd4b944e333fbf8ddd0b8fcad8561bdbe366b34fbe416ed32e44bb1780b88041734e27ce
+Homepage: https://www.kernel.org/
+Description: Linux kernel, version 6.18.67-23-synodeb
+ This package contains the Linux kernel, modules and corresponding other
+ files, version: 6.18.67-23-synodeb.
 
 Package: linux-image-7.3.8-22-synodeb
 Architecture: amd64
@@ -390,17 +390,17 @@ Description: Linux kernel, version 7.3.8-23-synodeb
 
 Package: linux-image-synodeb-longterm
 Architecture: amd64
-Version: 6.18.67-22
+Version: 6.18.67-23
 Priority: optional
 Section: kernel
 Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
-Depends: linux-image-6.18.67-22-synodeb (= 6.18.67-22)
-Filename: pool/main/linux-image-synodeb-longterm_6.18.67-22_amd64.deb
+Depends: linux-image-6.18.67-23-synodeb (= 6.18.67-23)
+Filename: pool/main/linux-image-synodeb-longterm_6.18.67-23_amd64.deb
 Size: 940
-MD5sum: 049584de9b97c61ef2a502ff2073075d
-SHA1: b781f42ca2bd70371fc16b7c1c9d6039208e68e2
-SHA256: cb84ca65e00cd4c47da17fe6b188298ce9d98513753d99d76a6443d007f345fc
-SHA512: 72d1edb8d6354535d2097c85f79c4315fb34269704a7b32d78ea227ab8ea3c01b533580edf390163daaf3d50b4599bd2db4ed89bcee47765de7f2cb38cbddc2c
+MD5sum: 717a45fb56c4775a0168ce7702246a3e
+SHA1: d06d827cfc0ad3ff613dd3a10bac74b6db838ef5
+SHA256: 5305def9dab377374f04b3bc3dc676bafcec3ed63e320dfb4185aa02780db56c
+SHA512: 20b62aa8e3d33f953e1a14b18bc1f66b47944bce001610ab843cc9230a920ea8363dc905504d16e6259d2ae851ac04980dbdde0f20c838a9c78c87e7a60365d5
 Description: Linux kernel for Synology NAS, synodeb (image, longterm series)
  Depends on the latest synodeb kernel image package of the longterm series (6.18).
 
@@ -422,17 +422,17 @@ Description: Linux kernel for Synology NAS, synodeb (image, stable series)
 
 Package: linux-image-synodeb
 Architecture: amd64
-Version: 6.18.67-22
+Version: 6.18.67-23
 Priority: optional
 Section: kernel
 Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
-Depends: linux-image-synodeb-longterm (= 6.18.67-22)
-Filename: pool/main/linux-image-synodeb_6.18.67-22_amd64.deb
+Depends: linux-image-synodeb-longterm (= 6.18.67-23)
+Filename: pool/main/linux-image-synodeb_6.18.67-23_amd64.deb
 Size: 828
-MD5sum: 436d888568bfdc3096288e4a6039841a
-SHA1: 0bc0a721ca597eac235a0cd305756416604cec0f
-SHA256: eb554541e42c746a423bb21e044ef235507611fb4c28731f4c4adb8149662451
-SHA512: 157fa4240b41e3eeb65f48cc4019512fc86d84b77d42ac65b658ddc4676ddb767248e078bf1e6693e2fa012b94387af86870ae0cbbf4754dda135995d3dc6b2b
+MD5sum: f4dce6822d547861500c7aca3c49e3b3
+SHA1: 7d88bdfdd0ab7aa9dc10d46d73d7bebb5975b4b0
+SHA256: f8edafc2105caf00e52448bf98bdb75a8c65c57f38c46bdbbbf20ab74747092e
+SHA512: 09f8795ba0a87d16587f68ca1365a03e1255599d5cae8828faaf786a24031828694c7569660160b590099882143128d48efc59008757133272e9250c8b475df7
 Description: Linux kernel for Synology NAS, synodeb (image, default)
  Depends on the synodeb kernel of the longterm series. For the newest stable series
  install linux-image-synodeb-stable instead.
@@ -791,21 +791,21 @@ Description: network UPS tools - Python3 bindings for NUT server
 
 Package: synodeb
 Architecture: all
-Version: 4.18
+Version: 4.19
 Priority: optional
 Section: admin
 Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
-Depends: linux-image-synodeb-longterm | linux-image-synodeb-stable | linux-image-synodeb | linux-image-ds923-longterm | linux-image-ds923-stable | linux-image-ds923, python3 (>= 3.11), hdparm, nvme-cli, ethtool, util-linux, iproute2, initramfs-tools, systemd, coreutils, xz-utils, mawk | gawk
+Depends: linux-image-synodeb-longterm | linux-image-synodeb-stable | linux-image-synodeb, python3 (>= 3.11), hdparm, nvme-cli, ethtool, util-linux, iproute2, initramfs-tools, systemd, coreutils, xz-utils, mawk | gawk
 Recommends: nut-server, nut-client, nftables, smartmontools, lm-sensors, mdadm, lvm2, cryptsetup-bin, btrfs-progs, zstd, curl, msmtp, unattended-upgrades
 Conflicts: systemd-boot
 Breaks: synology-ds923 (<< 4.0~)
 Replaces: synology-ds923 (<< 4.0~)
-Filename: pool/main/synodeb_4.18_all.deb
-Size: 72036
-MD5sum: a45692ac1d8565d73a71246ca164574a
-SHA1: 6eade31e125739c04b2f05b979cf0e4d713d30be
-SHA256: 3258c00d560fbdc42c05acc7a6cbb96b2e14d4754132c6547f76ecb5a0a0b6c1
-SHA512: 949cebc93b6773367bc5a78a6f4603ce98593487e4122615bea6222da17beae340c6471b0155df0b166bcef449fce8aaa740d6394596051a46a0ebd99fa41dcf
+Filename: pool/main/synodeb_4.19_all.deb
+Size: 71648
+MD5sum: 135fdb8c0ddfb978db31de4e055bb3ea
+SHA1: c2da0b921099300d05a52f9f5cb6583a7ab4458e
+SHA256: 0d5e4642862eebdfb995f2bc85f021c1df82382c006a400d6c5f7c22d6cb618c
+SHA512: 7233c8053839d167868ff3851b73430d1f55e9e923e0f8c789aa5a8b9a679d72393a7643da7772d16a22c23869f6686dab7ab0956c8b9ca582694619c468b8e5
 Homepage: https://github.com/rylos/synodeb
 Description: Debian on Synology NAS (DS920+, DS923+, DS423+): hardware support
  The platform drivers (bay power with DSM-style staggered spin-up and hot-plug,
@@ -822,7 +822,7 @@ Description: Debian on Synology NAS (DS920+, DS923+, DS423+): hardware support
 
 Package: synodeb
 Architecture: all
-Version: 4.19
+Version: 4.20
 Priority: optional
 Section: admin
 Maintainer: Marco Ziliani <508111+rylos@users.noreply.github.com>
@@ -831,12 +831,12 @@ Recommends: nut-server, nut-client, nftables, smartmontools, lm-sensors, mdadm, 
 Conflicts: systemd-boot
 Breaks: synology-ds923 (<< 4.0~)
 Replaces: synology-ds923 (<< 4.0~)
-Filename: pool/main/synodeb_4.19_all.deb
-Size: 71648
-MD5sum: 135fdb8c0ddfb978db31de4e055bb3ea
-SHA1: c2da0b921099300d05a52f9f5cb6583a7ab4458e
-SHA256: 0d5e4642862eebdfb995f2bc85f021c1df82382c006a400d6c5f7c22d6cb618c
-SHA512: 7233c8053839d167868ff3851b73430d1f55e9e923e0f8c789aa5a8b9a679d72393a7643da7772d16a22c23869f6686dab7ab0956c8b9ca582694619c468b8e5
+Filename: pool/main/synodeb_4.20_all.deb
+Size: 72116
+MD5sum: aa4574303bba4153208f4d52108d79d0
+SHA1: 0698802d5b1acc072542a8257389b54721f9db0a
+SHA256: 94f795b17fce81a1ff4a0e6cf81041779b6a48f1dddfbce06ae8384282d288de
+SHA512: 95ba3b461aeebc7c6d832b307e60adb32ca058d91862ab7864fc7ec28643a8eac6c163d7419de81f70042e684c381c1f9bf48d59b3bbfbfb091b42e6b0d2c74e
 Homepage: https://github.com/rylos/synodeb
 Description: Debian on Synology NAS (DS920+, DS923+, DS423+): hardware support
  The platform drivers (bay power with DSM-style staggered spin-up and hot-plug,
