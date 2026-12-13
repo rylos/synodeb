@@ -1,6 +1,6 @@
 {
  "format": 1,
- "generated": "2026-12-13T11:01:26Z",
+ "generated": "2026-12-13T11:37:59Z",
  "series": {
   "longterm": {
    "branch": "6.18",
@@ -13,12 +13,29 @@
  },
  "kernels": [
   {
+   "release": "7.3.8-24-synodeb",
+   "series": "stable",
+   "upstream": "7.3.8",
+   "package": "linux-image-7.3.8-24-synodeb",
+   "version": "7.3.8-24",
+   "published": "2026-12-13T11:37:59Z",
+   "available": true,
+   "changelog": "https://cdn.kernel.org/pub/linux/kernel/v7.x/ChangeLog-7.3.8",
+   "previous": "7.3.8-23-synodeb",
+   "changes": [
+    "synology_nas: debounce the tachometer IRQ (3 ms)",
+    "DS220+ (geminilake, wip): board file, kernel table, LED bays, synohwd",
+    "Drop the transitional ds923 packages; synodeb 4.19"
+   ],
+   "cves": []
+  },
+  {
    "release": "6.18.67-23-synodeb",
    "series": "longterm",
    "upstream": "6.18.67",
    "package": "linux-image-6.18.67-23-synodeb",
    "version": "6.18.67-23",
-   "published": "2026-12-13T11:01:26Z",
+   "published": "2026-12-13T11:37:59Z",
    "available": true,
    "changelog": "https://cdn.kernel.org/pub/linux/kernel/v6.x/ChangeLog-6.18.67",
    "previous": "6.18.67-22-synodeb",
@@ -66,7 +83,7 @@
    "package": "linux-image-7.3.8-22-synodeb",
    "version": "7.3.8-22",
    "published": "2026-12-07T11:37:49Z",
-   "available": true,
+   "available": false,
    "changelog": "https://cdn.kernel.org/pub/linux/kernel/v7.x/ChangeLog-7.3.8",
    "previous": "7.3.7-21-synodeb",
    "changes": [
