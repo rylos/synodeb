@@ -33,9 +33,9 @@ umask 022
 VERSION=1
 BASE_URL=https://rylos.github.io/synodeb
 # installer files of this version of the script (updated by tools/publish.sh)
-INSTALLER_DIR=installer/6.18.67-22-synodeb
-SHA_VMLINUZ=5b5d56074ab949de5f16fb10d971d59bf7228d66907852ed2c4af480ee773798
-SHA_INSTALLER=3d64328eb5c9310f4c0a37926bc94608db94768ee67a3b0f5513d33e003c02c5
+INSTALLER_DIR=installer/6.18.67-23-synodeb
+SHA_VMLINUZ=ca72d85657f628e69ae32933e827eeb5432f7692e301b9a72ac8708424d8ab78
+SHA_INSTALLER=ee3c3fe390180acf9b6fd5e983a9c8284711b32444a14e24d63a68dcfa0ddeae
 
 P1=${SYNOBOOT1:-/dev/synoboot1}      # overridable for tests only
 P2=${SYNOBOOT2:-/dev/synoboot2}
