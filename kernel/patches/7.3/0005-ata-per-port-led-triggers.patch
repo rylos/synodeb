@@ -25,7 +25,7 @@ diff --git a/drivers/ata/libata-core.c b/drivers/ata/libata-core.c
 index cda2e68..351e967 100644
 --- a/drivers/ata/libata-core.c
 +++ b/drivers/ata/libata-core.c
-@@ -5151,6 +5151,10 @@ void ata_qc_complete(struct ata_queued_cmd *qc)
+@@ -5152,6 +5152,10 @@ void ata_qc_complete(struct ata_queued_cmd *qc)
  
  	/* Trigger the LED (if available) */
  	ledtrig_disk_activity(!!(qc->tf.flags & ATA_TFLAG_WRITE));
@@ -36,7 +36,7 @@ index cda2e68..351e967 100644
  
  	/*
  	 * In order to synchronize EH with the regular execution path, a qc that
-@@ -5829,6 +5833,9 @@ void ata_port_free(struct ata_port *ap)
+@@ -5830,6 +5834,9 @@ void ata_port_free(struct ata_port *ap)
  	if (!ap)
  		return;
  
@@ -46,7 +46,7 @@ index cda2e68..351e967 100644
  	kfree(ap->pmp_link);
  	kfree(ap->slave_link);
  	ida_free(&ata_ida, ap->print_id);
-@@ -6297,6 +6304,20 @@ int ata_host_register(struct ata_host *host, const struct scsi_host_template *sh
+@@ -6298,6 +6305,20 @@ int ata_host_register(struct ata_host *host, const struct scsi_host_template *sh
  	if (rc)
  		goto err_tadd;
  
