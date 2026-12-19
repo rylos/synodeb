@@ -29,6 +29,11 @@
  * bay without one: powered at boot, as DSM powers all its bays, and not
  * hot-plugged.
  *
+ * The DS1019+ is a five-bay DS918+ (see ds1019_gpios): bay 5 has its presence
+ * on ISH_GPIO_6 (DSM 177, west line 22) and its power on ISH_GPIO_2 (DSM 173,
+ * west line 18); DSM spins its disks up in two groups, 3 and 2, 9 s apart.
+ * Its NICs are Realtek RTL8111, behind the same root ports as on the DS918+.
+ *
  * The DS415+ (platform avoton, Atom C2538) has no Synology DMI names (the BIOS
  * says Insyde "MohonPeak", as on the DS2415+, and with a boot loader that does
  * not pass the EFI tables there is no DMI at all): it is told by the Avoton
@@ -315,6 +320,32 @@ static struct gpiod_lookup_table ds918_gpios = {
 	},
 };
 
+/*
+ * DS1019+ (kernel command line of DSM 7.4.1, #24): the DS918+ pins for bays 1-4, bay 5
+ * presence 177 (ISH_GPIO_6) and power 173 (ISH_GPIO_2); the rest as on the DS918+.
+ */
+static struct gpiod_lookup_table ds1019_gpios = {
+	.dev_id = DRV_NAME,
+	.table = {
+		GPIO_LOOKUP_IDX(APL_GPIO_N, 13, "usb-vbus", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(APL_GPIO_N, 11, "usb-vbus", 1, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(APL_GPIO_N, 21, "power", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(APL_GPIO_N, 20, "power", 1, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(APL_GPIO_N, 19, "power", 2, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(APL_GPIO_N, 9, "power", 3, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(APL_GPIO_W, 18, "power", 4, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(APL_GPIO_N, 18, "present", 0, GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP_IDX(APL_GPIO_W, 24, "present", 1, GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP_IDX(APL_GPIO_W, 21, "present", 2, GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP_IDX(APL_GPIO_W, 20, "present", 3, GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP_IDX(APL_GPIO_W, 22, "present", 4, GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP_IDX(APL_GPIO_N, 17, "fan-tach", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(APL_GPIO_N, 16, "fan-tach", 1, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(APL_GPIO_N, 14, "disk-led-ctrl", 0, GPIO_ACTIVE_HIGH),
+		{ }
+	},
+};
+
 /* What differs between the models this driver supports. */
 enum syno_up { UP_AMD, UP_LPSS, UP_PIO };
 
@@ -430,6 +461,20 @@ static const struct syno_model ds918plus = {
 	.spinup_groups = "1,1,1,1",
 	.spinup_delay = 5,
 	.gpios = &ds918_gpios,
+	.gpio_chip = APL_GPIO_N " and " APL_GPIO_W,
+	.rtc_acpi_hid = "RTC35390",
+	.up = UP_LPSS,
+	.up_devfn = PCI_DEVFN(0x18, 1),
+	.nics = ds918_nics,
+};
+
+/* DSM: eth0 (LAN 1) 03:00.0 behind 00:13.3, eth1 (LAN 2) 04:00.0 behind 00:14.0 (#24) */
+static const struct syno_model ds1019plus = {
+	.name = "DS1019+",
+	.bays = 5,
+	.spinup_groups = "3,2",
+	.spinup_delay = 9,
+	.gpios = &ds1019_gpios,
 	.gpio_chip = APL_GPIO_N " and " APL_GPIO_W,
 	.rtc_acpi_hid = "RTC35390",
 	.up = UP_LPSS,
@@ -1480,6 +1525,14 @@ static const struct dmi_system_id syno_dmi[] = {
 		.driver_data = (void *)&ds918plus,
 	},
 	{
+		/* BIOS M.412: vendor "Synology", as on the DS918+ */
+		.matches = {
+			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Synology"),
+			DMI_EXACT_MATCH(DMI_PRODUCT_NAME, "DS1019+"),
+		},
+		.driver_data = (void *)&ds1019plus,
+	},
+	{
 		/* BIOS M.901.00: vendor "Synology", as on the DS920+ */
 		.matches = {
 			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Synology"),
@@ -1582,5 +1635,5 @@ err_table:
 module_init(syno_init);
 
 MODULE_AUTHOR("Marco Ziliani <508111+rylos@users.noreply.github.com>");
-MODULE_DESCRIPTION("Synology NAS platform (DS923+, DS920+, DS423+, DS918+, DS415+): bays, USB VBUS, fans, RTC/LED devices, microcontroller shutdown");
+MODULE_DESCRIPTION("Synology NAS platform (DS923+, DS920+, DS423+, DS918+, DS1019+, DS415+): bays, USB VBUS, fans, RTC/LED devices, microcontroller shutdown");
 MODULE_LICENSE("GPL");
