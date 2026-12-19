@@ -33,9 +33,9 @@ umask 022
 VERSION=1
 BASE_URL=https://rylos.github.io/synodeb
 # installer files of this version of the script (updated by tools/publish.sh)
-INSTALLER_DIR=installer/6.18.68-24-synodeb
-SHA_VMLINUZ=8a7bb484656de15c8a851154d2e3f8da85aa8f9433b175b0b4bfadee962a50c0
-SHA_INSTALLER=d2358c790ae2d2b13960dfdc29d7948799298d022884670036ef36e287727c1b
+INSTALLER_DIR=installer/6.18.69-25-synodeb
+SHA_VMLINUZ=ffeda0c6e546c21db3bb2de0ed05e2c107445356f777aaa1d6310ca386b1c388
+SHA_INSTALLER=c998b36ab52b06bc34f046ea59f842ba8617259e4495a384c7c929f62fde5885
 
 P1=${SYNOBOOT1:-/dev/synoboot1}      # overridable for tests only
 P2=${SYNOBOOT2:-/dev/synoboot2}
@@ -45,6 +45,15 @@ DOM=${SYNOBOOT:-/dev/synoboot}
 # shellcheck disable=SC2034  # board data: not every value is used by this script
 model_profile() { # model (from syno_hw_version)
     case "$1" in
+    DS1019+)
+        MODEL=DS1019+ PLATFORM=apollolake TIER=wip BAYS=5
+        FAT_ID='9c 58 ee 10' FAT_ID_TXT=10EE-589C
+        EXT_UUID='45 e5 b0 7d 47 83 48 67 a3 69 f9 9c 0c d1 e6 10'
+        P2UUID=45e5b07d-4783-4867-a369-f99c0cd1e610
+        P1_MIN=16777216 P2_MIN=67108864
+        LOADER=grub2 P2FS=ext2
+        CONSOLE=console=tty0
+        ;;
     DS1522+)
         MODEL=DS1522+ PLATFORM=r1000 TIER=wip BAYS=5
         FAT_ID='9c 58 ee 10' FAT_ID_TXT=10EE-589C
@@ -116,7 +125,7 @@ models_of_tier() { # tier
     case "$1" in
     supported) echo 'DS920+ DS923+' ;;
     community) echo DS423+ ;;
-    wip) echo 'DS1522+ DS220+ DS415+ DS918+' ;;
+    wip) echo 'DS1019+ DS1522+ DS220+ DS415+ DS918+' ;;
     esac
 }
 ### boards end
