@@ -1,9 +1,9 @@
 #!/usr/bin/python3 -I
-"""synohwd — Synology NAS hardware daemon for Debian (DS920+, DS923+, DS423+; DS1522+, DS415+, DS918+, DS220+ wip).
+"""synohwd — Synology NAS hardware daemon for Debian (DS920+, DS923+, DS423+; DS1522+, DS415+, DS918+, DS1019+, DS220+ wip).
 
 Takes over the hardware management DSM does, using the front-panel microcontroller
 (uP: on the DS923+ the AMD UART at MMIO 0xFEDCA000, AMDI0020:01; on the DS920+ LPSS
-UART 0, PCI 00:18.0; on the DS918+ LPSS UART 1, PCI 00:18.1; /dev/synology-up from the
+UART 0, PCI 00:18.0; on the DS918+ and DS1019+ LPSS UART 1, PCI 00:18.1; /dev/synology-up from the
 udev rules) and the drivers of the
 synodeb kernel (synology_nas, leds-atmega1608 or leds-synology-lp3943, rtc-s35390a).
 
@@ -181,6 +181,22 @@ MODEL_FAN_TABLES = {
             "nic": FAN_TABLES["low"]["nic"], "nic_shutdown": FAN_TABLES["low"]["nic_shutdown"],
         },
     },
+    # DS1019+ (scemd.xml of DSM 7.4.1): the DS918+ curves, except M.2 50 % from 54 °C in
+    # DUAL_MODE_HIGH and CPU 50 % from 70 °C, 99 % from 75 °C in DUAL_MODE_LOW; no NIC sensor
+    "DS1019+": {
+        "high": {
+            "disk": [(0, 20), (41, 30), (46, 50), (50, 70), (53, 99)], "disk_shutdown": 61,
+            "nvme": [(0, 20), (54, 50), (65, 99)], "nvme_shutdown": 70,
+            "cpu": [(0, 20), (65, 50), (70, 99)], "cpu_shutdown": 90,
+            "nic": FAN_TABLES["high"]["nic"], "nic_shutdown": FAN_TABLES["high"]["nic_shutdown"],
+        },
+        "low": {
+            "disk": [(0, 20), (46, 30), (52, 50), (55, 70), (58, 99)], "disk_shutdown": 61,
+            "nvme": [(0, 20), (56, 50), (65, 99)], "nvme_shutdown": 70,
+            "cpu": [(0, 20), (70, 50), (75, 99)], "cpu_shutdown": 90,
+            "nic": FAN_TABLES["low"]["nic"], "nic_shutdown": FAN_TABLES["low"]["nic_shutdown"],
+        },
+    },
     # DS415+ (DSM 7.1.1 scemd.xml): DUAL_MODE_HIGH/LOW, 40 Hz; no M.2 and no NIC sensor, so
     # "nvme" and "nic" are the DS923+ ones (they never have a reading there)
     "DS415+": {
@@ -212,6 +228,10 @@ MODEL_BAYS = {
     # bays 1-2 on Marvell 88SE9215 ports 0, 1 (behind 00:13.0), bays 3-4 on the SoC SATA
     # 00:12.0 (DSM's sata_remap; bays 1 and 4 checked under DSM, #15)
     "DS918+": {1: ("00:13.0", 0), 2: ("00:13.0", 1), 3: ("00:12.0", 0), 4: ("00:12.0", 1)},
+    # bays 1-3 on Marvell 88SE9235 ports 0, 1, 2 (behind 00:13.0; port 3 is the eSATA), bays
+    # 4-5 on the SoC SATA 00:12.0 (DSM's ahci_remap; all five checked under DSM, #24)
+    "DS1019+": {1: ("00:13.0", 0), 2: ("00:13.0", 1), 3: ("00:13.0", 2),
+                4: ("00:12.0", 0), 5: ("00:12.0", 1)},
     # bays 1-2 on the ASMedia ASM1061 ports 0, 1 (behind 00:13.0), bays 3-4 on the SoC SATA
     "DS423+": {1: ("00:13.0", 0), 2: ("00:13.0", 1), 3: ("00:12.0", 0), 4: ("00:12.0", 1)},
     # both bays on the SoC SATA 00:12.0, bay 1 on port 1 and bay 2 on port 0 (model.dtb ata_port)
@@ -232,6 +252,8 @@ MODEL_M2 = {
     "DS423+": {1: "00:13.3", 2: "00:14.0"},
     # the DS918+ entry of DSM's NVMe table in scemd (DSM 7.3.2), measured with both slots filled (#15)
     "DS918+": {1: "00:13.1", 2: "00:13.2"},
+    # the DS1019+ entry of the same table (DSM 7.4.1), as measured with both slots filled (#24)
+    "DS1019+": {1: "00:14.1", 2: "00:13.2"},
 }
 # The RTC that powers the NAS on (its wakealarm is the scheduled power-on): the S-35390A
 # (I2C client at 0x30) unless listed here by the name of its driver. DS415+: the CMOS RTC,
@@ -253,6 +275,9 @@ MODEL_LED_DIMMER = {
                "levels": (0x7D, 0x49, 0x3D, 0x2E), "default": 3},
     "DS918+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
+    # DS1019+: its led_brightness.xml (DSM 7.4.1), the same as the DS918+ one
+    "DS1019+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
+                "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
     # DS220+: its led_brightness.xml (DSM 7.3.2, bus 1 = SMBus I801 there), the DS918+ values
     "DS220+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},

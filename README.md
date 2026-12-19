@@ -36,6 +36,7 @@ This project is not affiliated with, endorsed or supported by Synology Inc. "Syn
 | DS423+ | Intel Celeron J4125 | community: tested on the hardware by a user |
 | DS1522+ | AMD Ryzen R1600 | work in progress |
 | DS918+ | Intel Celeron J3455 | work in progress |
+| DS1019+ | Intel Celeron J3455 | work in progress |
 | DS220+ | Intel Celeron J4025 | work in progress |
 | DS415+ | Intel Atom C2538 | work in progress |
 
@@ -95,7 +96,7 @@ and troubleshooting: [docs/install.md](docs/install.md).
 - [Serial console](docs/serial.md), for debugging
 - Hardware notes per platform: [r1000](platforms/r1000/README.md) (DS923+, DS1522+),
   [geminilake](platforms/geminilake/README.md) (DS920+),
-  [apollolake](platforms/apollolake/README.md) (DS918+), [avoton](platforms/avoton/README.md) (DS415+)
+  [apollolake](platforms/apollolake/README.md) (DS918+, DS1019+), [avoton](platforms/avoton/README.md) (DS415+)
 
 ## Known limitations
 

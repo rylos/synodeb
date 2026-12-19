@@ -12,7 +12,7 @@ log() { echo "synodeb: $*" >> $LOG; logger -t synodeb -- "$*" 2>/dev/null || tru
 
 # --- front-panel microcontroller (uP), 9600 8N1: on r1000 (DS923+) the UART at MMIO
 # 0xFEDCA000, on geminilake (DS920+) LPSS UART 0, PCI 00:18.0 (8086:31bc), on apollolake
-# (DS918+) LPSS UART 1, PCI 00:18.1 (8086:5abe), on avoton (DS415+) ttyS1,
+# (DS918+, DS1019+) LPSS UART 1, PCI 00:18.1 (8086:5abe), on avoton (DS415+) ttyS1,
 # I/O 0x2f8 (MohonPeak board: by its DMI name, or by its Avoton host bridge 8086:1f0c when the
 # boot loader leaves the kernel without DMI) ---
 up_dev() {

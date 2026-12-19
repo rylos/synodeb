@@ -1,6 +1,8 @@
 # Platform apollolake (Intel Celeron J3455, Apollo Lake)
 
-Model: DS918+ (wip: `synodeb-setup.sh install --experimental`). Board file: `boards/ds918plus.conf`.
+Models: DS918+ and DS1019+ (wip: `synodeb-setup.sh install --experimental`). Board files:
+`boards/ds918plus.conf`, `boards/ds1019plus.conf`. The DS1019+ is a five-bay DS918+: the
+section [DS1019+](#ds1019) lists what differs.
 
 Not yet checked on a unit: everything below comes from DSM 7.3.2 for the DS918+ (its
 `synobios`, kernel command line, `scemd`, `scemd.xml`, `led_brightness.xml` and `synoinfo.conf`)
@@ -59,6 +61,35 @@ DSM reads the presence pins without requesting them. Under Linux a pad that the 
 leaves to another owner (the west pads are those of the sensor hub) cannot be requested: the
 driver then logs it and treats that bay as having no presence pin, powered at boot (as DSM
 powers all its bays) and not hot-plugged.
+
+## DS1019+
+
+From DSM 7.4.1 for the DS1019+ (kernel command line, `scemd.xml`, `led_brightness.xml`,
+`synoinfo.conf`) and the hardware reports in #24 (BIOS M.412). Everything not listed here is as
+on the DS918+.
+
+- **Bays**: five. Bays 1-4 have the DS918+ pins; bay 5 has its presence on west line 22
+  (ISH_GPIO_6, DSM 177) and its power on west line 18 (ISH_GPIO_2, DSM 173). DSM spins the
+  disks up in two groups, 3 then 2 bays, 9 s apart (`syno_spinup_group=3,2`,
+  `syno_spinup_group_delay=9`).
+- **SATA**: bays 1-3 on ports 0-2 of a Marvell 88SE9235 (behind root port 00:13.0, its fourth
+  port is the eSATA, `esataportcfg=0x20`), bays 4-5 on ports 0-1 of the SoC AHCI (00:12.0):
+  DSM's `ahci_remap=0>3:1>4:2>0:3>1:4>2:5>5`. All five bays checked under DSM (#24).
+- **Disk LEDs**: the LP3943 outputs 0-9 (green 2n, orange 2n+1 of bay n+1);
+  `leds-synology-lp3943` registers five bays on this model.
+- **Network**: two Realtek RTL8111 (r8169), behind the DS918+ root ports: eth0 (LAN 1) is
+  03:00.0 behind 00:13.3 and eth1 04:00.0 behind 00:14.0 with both M.2 slots filled
+  (measured under DSM, #24); the first and second `macs=` address in that order.
+- **M.2**: slot 1 behind root port 00:14.1, slot 2 behind 00:13.2, power limits 13.2 W and
+  6.6 W; the slots measured under DSM 7.4.1 with both filled (#24).
+- **Fans**: the DS918+ curves, except M.2 at 50 % from 54 °C in DUAL_MODE_HIGH and CPU at 50 %
+  from 70 °C, 99 % from 75 °C in DUAL_MODE_LOW.
+- **Front LED brightness**, **boot flash** (GRUB 2, the same layout and volume ids),
+  **microcontroller**, **console**, **RTC**, **USB VBUS**: as on the DS918+ (boot flash
+  measured under DSM 7.4.1, #24).
+
+Kernel: table `ds1019plus` in `synology_nas.c` (the `ds918plus` one with bay 5 and the spin-up
+groups).
 
 ## To check on a unit
 

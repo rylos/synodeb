@@ -8,7 +8,7 @@ SUBSYSTEM=="tty", KERNEL=="ttyS*", ATTR{iomem_base}=="0xFEDC9000", SYMLINK+="syn
 # console on UART 2 (00:18.2, 8086:31c0)
 SUBSYSTEM=="tty", KERNEL=="ttyS*", KERNELS=="0000:00:18.0", ATTRS{vendor}=="0x8086", ATTRS{device}=="0x31bc", SYMLINK+="synology-up", MODE="0600"
 SUBSYSTEM=="tty", KERNEL=="ttyS*", KERNELS=="0000:00:18.2", ATTRS{vendor}=="0x8086", ATTRS{device}=="0x31c0", SYMLINK+="synology-console"
-# DS918+ (apollolake): microcontroller on UART 1 (00:18.1, 8086:5abe), serial console on
+# DS918+, DS1019+ (apollolake): microcontroller on UART 1 (00:18.1, 8086:5abe), serial console on
 # UART 2 (00:18.2, 8086:5ac0); UART 0 (00:18.0) is not the microcontroller there
 SUBSYSTEM=="tty", KERNEL=="ttyS*", KERNELS=="0000:00:18.1", ATTRS{vendor}=="0x8086", ATTRS{device}=="0x5abe", SYMLINK+="synology-up", MODE="0600"
 SUBSYSTEM=="tty", KERNEL=="ttyS*", KERNELS=="0000:00:18.2", ATTRS{vendor}=="0x8086", ATTRS{device}=="0x5ac0", SYMLINK+="synology-console"
