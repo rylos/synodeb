@@ -2,7 +2,7 @@ diff --git a/drivers/ata/ahci.c b/drivers/ata/ahci.c
 index 8c3d54c..a334934 100644
 --- a/drivers/ata/ahci.c
 +++ b/drivers/ata/ahci.c
-@@ -826,6 +826,106 @@ static int ahci_pci_reset_controller(struct ata_host *host)
+@@ -812,6 +812,106 @@ static int ahci_pci_reset_controller(struct ata_host *host)
  	return 0;
  }
  
@@ -109,7 +109,7 @@ index 8c3d54c..a334934 100644
  static void ahci_pci_init_controller(struct ata_host *host)
  {
  	struct ahci_host_priv *hpriv = host->private_data;
-@@ -851,6 +951,7 @@ static void ahci_pci_init_controller(struct ata_host *host)
+@@ -837,6 +937,7 @@ static void ahci_pci_init_controller(struct ata_host *host)
  	}
  
  	ahci_init_controller(host);
