@@ -14,6 +14,8 @@
  *                 0 = off, 1 = on, 2 = PWM A, 3 = PWM B
  *
  * DS923+ wiring (model.dtb): led 2n = bay n+1 green, led 2n+1 = bay n+1 orange.
+ * The DS1522+ is wired the same way, with a fifth bay on leds 8 and 9 (model.dtb
+ * syno_led8/9, mode register 0x08).
  *
  * Brightness: 0 = off and 255 = on are per LED; every value in between uses
  * PWM channel A, which all LEDs share. Writing an intermediate value to one
@@ -22,12 +24,13 @@
  * for all LEDs (synohwd led_brightness) to keep them consistent.
  */
 
+#include <linux/dmi.h>
 #include <linux/i2c.h>
 #include <linux/leds.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
 
-#define NUM_LEDS		8
+#define MAX_LEDS		24	/* mode registers 0x06..0x0b */
 #define REG_ID			0x00
 #define REG_MASK		0x01
 #define REG_PWM_A_CFG		0x02
@@ -49,8 +52,12 @@ struct atmega_led {
 struct atmega1608 {
 	struct i2c_client *client;
 	struct mutex lock;		/* read-modify-write of the mode registers */
-	struct atmega_led leds[NUM_LEDS];
+	struct atmega_led leds[MAX_LEDS];
 };
+
+static unsigned int bays;
+module_param(bays, uint, 0444);
+MODULE_PARM_DESC(bays, "Number of bays (two LEDs each, at most 12; default: 5 on the DS1522+, else 4)");
 
 static int atmega_set(struct led_classdev *cdev, enum led_brightness value)
 {
@@ -111,8 +118,10 @@ static enum led_brightness atmega_get(struct led_classdev *cdev)
 
 static int atmega_probe(struct i2c_client *client)
 {
+	unsigned int nbays = bays ?: dmi_match(DMI_PRODUCT_NAME, "DS1522+") ? 5 : 4;
+	unsigned int i, n = min(nbays, MAX_LEDS / 2) * 2;
 	struct atmega1608 *chip;
-	int i, id, ret;
+	int id, ret;
 
 	id = i2c_smbus_read_byte_data(client, REG_ID);
 	if (id < 0)
@@ -125,7 +134,7 @@ static int atmega_probe(struct i2c_client *client)
 	mutex_init(&chip->lock);
 	i2c_set_clientdata(client, chip);
 
-	for (i = 0; i < NUM_LEDS; i++) {
+	for (i = 0; i < n; i++) {
 		struct atmega_led *led = &chip->leds[i];
 
 		led->chip = chip;

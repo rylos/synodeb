@@ -34,6 +34,16 @@
  * west line 18); DSM spins its disks up in two groups, 3 and 2, 9 s apart.
  * Its NICs are Realtek RTL8111, behind the same root ports as on the DS918+.
  *
+ * The DS1522+ is a five-bay DS923+ (see ds1522_gpios, model.dtb of DSM
+ * 7.4.1): bays 1-3 on JMB585 ports 2, 1, 0, bays 4-5 on the FCH SATA; bay 5
+ * has its power on GPIO 91 and its presence on GPIO 16. DSM spins its disks
+ * up in groups <2 1 1 1>, 11 s apart. Its four Realtek RTL8111 NICs sit behind
+ * an ASMedia PCIe switch on root port 00:01.4 and carry no MAC address of
+ * their own: DSM sorts them by PCI address and names them after netif_seq
+ * "2 1 0 3", so eth0 is the one behind switch port 06.0, eth1 02.0, eth2 00.0
+ * and eth3 0e.0. They are told by root port and switch port, as their bus
+ * numbers move when the second M.2 slot (00:01.3) is used.
+ *
  * The DS415+ (platform avoton, Atom C2538) has no Synology DMI names (the BIOS
  * says Insyde "MohonPeak", as on the DS2415+, and with a boot loader that does
  * not pass the EFI tables there is no DMI at all): it is told by the Avoton
@@ -218,6 +228,28 @@ static struct gpiod_lookup_table ds923plus_gpios = {
 	},
 };
 
+/* DS1522+ (model.dtb of DSM 7.4.1; bays 3-5 checked under DSM with board-map.sh, #11) */
+static struct gpiod_lookup_table ds1522_gpios = {
+	.dev_id = DRV_NAME,
+	.table = {
+		GPIO_LOOKUP_IDX(AMD_GPIO, 42, "usb-vbus", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(AMD_GPIO, 40, "usb-vbus", 1, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(AMD_GPIO, 4, "power", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(AMD_GPIO, 5, "power", 1, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(AMD_GPIO, 8, "power", 2, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(AMD_GPIO, 9, "power", 3, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(AMD_GPIO, 91, "power", 4, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(AMD_GPIO, 10, "present", 0, GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP_IDX(AMD_GPIO, 11, "present", 1, GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP_IDX(AMD_GPIO, 13, "present", 2, GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP_IDX(AMD_GPIO, 14, "present", 3, GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP_IDX(AMD_GPIO, 16, "present", 4, GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP_IDX(AMD_GPIO, 68, "fan-tach", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(AMD_GPIO, 69, "fan-tach", 1, GPIO_ACTIVE_HIGH),
+		{ }
+	},
+};
+
 /* DS920+ (model.dtb of DSM 7.4.1, pins checked under DSM with a disk in bay 1) */
 static struct gpiod_lookup_table ds920_gpios = {
 	.dev_id = DRV_NAME,
@@ -373,8 +405,10 @@ struct syno_model {
 	unsigned int up_devfn;		/* UP_LPSS: its PCI function (0: 00:18.0) */
 	/*
 	 * Onboard NICs without a MAC address of their own, in the order of
-	 * the macs= list (DSM's eth0, eth1): PCI device names, or those of the
-	 * root ports they sit behind.
+	 * the macs= list (DSM's eth0, eth1, ...): PCI device names, or those of
+	 * the bridges they sit right behind, or "<root port>/<slot>.<function>"
+	 * for a NIC behind a PCIe switch (the root port above the switch and
+	 * the switch port above the NIC).
 	 */
 	const char * const *nics;
 };
@@ -389,6 +423,24 @@ static const struct syno_model ds923plus = {
 	.rtc_bus_hid = "AMDI0010", .rtc_bus_uid = "3",
 	.atmega_leds = true,
 	.up = UP_AMD,
+};
+
+/* DSM: netif_seq "2 1 0 3" over the NICs in PCI order (behind switch ports 00.0, 02.0, 06.0, 0e.0) */
+static const char * const ds1522_nics[] = {
+	"0000:00:01.4/06.0", "0000:00:01.4/02.0", "0000:00:01.4/00.0", "0000:00:01.4/0e.0", NULL
+};
+
+static const struct syno_model ds1522plus = {
+	.name = "DS1522+",
+	.bays = 5,
+	.spinup_groups = "2,1,1,1",
+	.spinup_delay = 11,
+	.gpios = &ds1522_gpios,
+	.gpio_chip = AMD_GPIO,
+	.rtc_bus_hid = "AMDI0010", .rtc_bus_uid = "3",
+	.atmega_leds = true,
+	.up = UP_AMD,
+	.nics = ds1522_nics,
 };
 
 /* DSM: eth0 (LAN 1) is 03:00.0, eth1 (LAN 2) is 02:00.0 */
@@ -1251,21 +1303,38 @@ static int __init syno_macs_setup(char *str)
 }
 __setup("macs=", syno_macs_setup);
 
+/* Is pdev the NIC that the nics[] entry nic names? */
+static bool syno_nic_match(struct pci_dev *pdev, const char *nic)
+{
+	struct pci_dev *bridge = pci_upstream_bridge(pdev), *root;
+	const char *slash = strchr(nic, '/');
+	char port[8];
+
+	if (!slash)
+		return !strcmp(pci_name(pdev), nic) ||
+		       (bridge && !strcmp(pci_name(bridge), nic));
+	root = pcie_find_root_port(pdev);
+	if (!bridge || !root || root == bridge ||
+	    strlen(pci_name(root)) != slash - nic ||
+	    strncmp(pci_name(root), nic, slash - nic))
+		return false;
+	snprintf(port, sizeof(port), "%02x.%x",
+		 PCI_SLOT(bridge->devfn), PCI_FUNC(bridge->devfn));
+	return !strcmp(port, slash + 1);
+}
+
 static int syno_netdev_event(struct notifier_block *nb, unsigned long action, void *ptr)
 {
 	struct net_device *ndev = netdev_notifier_info_to_dev(ptr);
 	struct device *parent = ndev->dev.parent;
 	struct sockaddr_storage ss = { .ss_family = ndev->type };
-	struct pci_dev *bridge;
 	unsigned int i;
 	int ret;
 
 	if (action != NETDEV_REGISTER || !parent || !dev_is_pci(parent))
 		return NOTIFY_DONE;
-	bridge = pci_upstream_bridge(to_pci_dev(parent));
 	for (i = 0; model->nics[i] && i < syno_nmacs; i++) {
-		if (strcmp(dev_name(parent), model->nics[i]) &&
-		    (!bridge || strcmp(pci_name(bridge), model->nics[i])))
+		if (!syno_nic_match(to_pci_dev(parent), model->nics[i]))
 			continue;
 		memcpy(ss.__data, syno_macs[i], ETH_ALEN);
 		ret = dev_set_mac_address(ndev, &ss, NULL);
@@ -1509,6 +1578,13 @@ static const struct dmi_system_id syno_dmi[] = {
 		.driver_data = (void *)&ds923plus,
 	},
 	{
+		.matches = {
+			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Synology Inc."),
+			DMI_EXACT_MATCH(DMI_PRODUCT_NAME, "DS1522+"),
+		},
+		.driver_data = (void *)&ds1522plus,
+	},
+	{
 		/* this BIOS (M.412.00) says "Synology", not "Synology Inc." */
 		.matches = {
 			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Synology"),
@@ -1635,5 +1711,5 @@ err_table:
 module_init(syno_init);
 
 MODULE_AUTHOR("Marco Ziliani <508111+rylos@users.noreply.github.com>");
-MODULE_DESCRIPTION("Synology NAS platform (DS923+, DS920+, DS423+, DS918+, DS1019+, DS415+): bays, USB VBUS, fans, RTC/LED devices, microcontroller shutdown");
+MODULE_DESCRIPTION("Synology NAS platform (DS923+, DS1522+, DS920+, DS423+, DS918+, DS1019+, DS415+): bays, USB VBUS, fans, RTC/LED devices, microcontroller shutdown");
 MODULE_LICENSE("GPL");
