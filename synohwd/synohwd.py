@@ -181,6 +181,21 @@ MODEL_FAN_TABLES = {
             "nic": FAN_TABLES["low"]["nic"], "nic_shutdown": FAN_TABLES["low"]["nic_shutdown"],
         },
     },
+    # DS1522+ (scemd.xml of DSM 7.4.1): DUAL_MODE_HIGH/LOW, 40 Hz, 50 % floor like the DS923+
+    "DS1522+": {
+        "high": {
+            "disk": [(0, 50), (41, 60), (46, 70), (50, 80), (53, 99)], "disk_shutdown": 61,
+            "nvme": [(0, 50), (46, 60), (55, 70), (64, 99)], "nvme_shutdown": 70,
+            "cpu": [(0, 50), (65, 60), (70, 70), (75, 80), (80, 99)], "cpu_shutdown": 95,
+            "nic": [(0, 50), (75, 70), (85, 99)], "nic_shutdown": 100,
+        },
+        "low": {
+            "disk": [(0, 50), (46, 60), (52, 70), (55, 80), (58, 99)], "disk_shutdown": 61,
+            "nvme": [(0, 50), (46, 60), (55, 70), (64, 99)], "nvme_shutdown": 70,
+            "cpu": [(0, 50), (70, 60), (75, 70), (80, 80), (85, 99)], "cpu_shutdown": 95,
+            "nic": [(0, 50), (75, 70), (85, 99)], "nic_shutdown": 100,
+        },
+    },
     # DS1019+ (scemd.xml of DSM 7.4.1): the DS918+ curves, except M.2 50 % from 54 °C in
     # DUAL_MODE_HIGH and CPU 50 % from 70 °C, 99 % from 75 °C in DUAL_MODE_LOW; no NIC sensor
     "DS1019+": {
@@ -248,6 +263,8 @@ MODEL_FANS = {"DS220+": 1}
 # swap between boots). Models not listed get no slot map: better none than a wrong one.
 MODEL_M2 = {
     "DS923+": {1: "00:01.2", 2: "00:01.3"},
+    # model.dtb nvme_slot@1/2 (DSM 7.4.1)
+    "DS1522+": {1: "00:01.2", 2: "00:01.3"},
     "DS920+": {1: "00:14.1", 2: "00:14.0"},
     "DS423+": {1: "00:13.3", 2: "00:14.0"},
     # the DS918+ entry of DSM's NVMe table in scemd (DSM 7.3.2), measured with both slots filled (#15)
@@ -273,6 +290,10 @@ MODEL_LED_DIMMER = {
                "levels": (0x7D, 0x49, 0x3D, 0x2E), "default": 3},
     "DS920+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x49, 0x3D, 0x2E), "default": 3},
+    # DS1522+: its led_brightness.xml (DSM 7.4.1, bus 1 = the ATmega1608 bus as on the DS923+).
+    # DSM also writes the same values to 0x2F (plain byte write), not done here
+    "DS1522+": {"bus_of": "atmega1608", "addr": 0x2E, "reg": 0x00,
+                "levels": (0x7D, 0x4C, 0x41, 0x30), "default": 3},
     "DS918+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
     # DS1019+: its led_brightness.xml (DSM 7.4.1), the same as the DS918+ one
