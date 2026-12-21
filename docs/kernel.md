@@ -86,7 +86,7 @@ another machine needs a kernel newer than 6.18 there.
 
 | message | cause |
 |---|---|
-| `integrity: Problem loading X.509 certificate -74`, `Error adding keys to platform keyring UEFI:db` | the certificates in the firmware's UEFI `db` cannot be parsed. They would only be used with Secure Boot, which these units do not have |
+| `integrity: Problem loading X.509 certificate -74`, `Error adding keys to platform keyring UEFI:db` | the certificates in the firmware's UEFI `db` cannot be parsed. Secure Boot is on in the firmware of some models (DS923+, DS1621+: `SecureBoot=1`), but it only checks the Synology boot loader on the DOM, which synodeb does not change; the loader then starts the kernel without checking it, so these keys are never used |
 | `md_update_sb: can't update sb for read-only array mdN` | an md array starts read-only until its first write; it then becomes active (`clean` in `mdadm --detail`) |
 | `systemd[1]: bpf-restrict-fs: Failed to load BPF object: No such process` | the kernel is built without debug information, so without BTF. Only `RestrictFileSystems=` in a unit needs it; no unit of Debian trixie or synodeb uses it |
 | `x86/cpu: SGX disabled or unsupported by BIOS` | the firmware leaves Intel SGX off (Gemini Lake, Apollo Lake); nothing in synodeb uses it |

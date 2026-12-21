@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""synohwd — Synology NAS hardware daemon for Debian (DS920+, DS923+, DS423+; DS1522+, DS415+, DS918+, DS1019+, DS220+ wip).
+"""synohwd — Synology NAS hardware daemon for Debian (DS920+, DS923+, DS423+; DS1522+, DS1621+, DS415+, DS918+, DS1019+, DS220+ wip).
 
 Takes over the hardware management DSM does, using the front-panel microcontroller
 (uP: on the DS923+ the AMD UART at MMIO 0xFEDCA000, AMDI0020:01; on the DS920+ LPSS
@@ -31,6 +31,9 @@ uP protocol (9600 8N1, ASCII):
 Fans: hwmon "synology" (platform device synology-nas) exposes fan1_input /
 fan2_input (rpm measured by the kernel), fan1_alarm / fan2_alarm (1 = stopped)
 and pwm1, which this daemon keeps in sync with the duty it sends.
+DS1621+ (MODEL_ADT_FANS): the fans are on an ADT7490 (hwmon "adt7490", adt7475 driver), as
+DSM drives them: one PWM output for both fans, set in manual mode, and their tachometers as
+fan1_input / fan2_input; 'V' is not sent there.
 Fail-safe: fans at 99% when the CPU or a present disk/NVMe has no temperature
 reading, while a fan has failed, and whenever the daemon exits or crashes.
 
@@ -196,6 +199,22 @@ MODEL_FAN_TABLES = {
             "nic": [(0, 50), (75, 70), (85, 99)], "nic_shutdown": 100,
         },
     },
+    # DS1621+ (scemd.xml of DSM 7.4.1, ADT7490 pwm2): DUAL_MODE_HIGH/LOW in raw PWM values
+    # 60, 80, 130, 220, 255, here as duty % (raw * 99 / 255): 23, 31, 50, 85, 99
+    "DS1621+": {
+        "high": {
+            "disk": [(0, 23), (42, 31), (47, 50), (51, 85), (54, 99)], "disk_shutdown": 61,
+            "nvme": [(0, 23), (50, 31), (60, 50), (66, 99)], "nvme_shutdown": 71,
+            "cpu": [(0, 23), (60, 31), (70, 50), (85, 99)], "cpu_shutdown": 95,
+            "nic": [(0, 23), (76, 31), (82, 50), (90, 99)], "nic_shutdown": 100,
+        },
+        "low": {
+            "disk": [(0, 23), (47, 31), (52, 50), (56, 85), (58, 99)], "disk_shutdown": 61,
+            "nvme": [(0, 23), (50, 31), (60, 50), (66, 99)], "nvme_shutdown": 71,
+            "cpu": [(0, 23), (65, 31), (75, 50), (85, 99)], "cpu_shutdown": 95,
+            "nic": [(0, 23), (80, 31), (86, 50), (92, 99)], "nic_shutdown": 100,
+        },
+    },
     # DS1019+ (scemd.xml of DSM 7.4.1): the DS918+ curves, except M.2 50 % from 54 °C in
     # DUAL_MODE_HIGH and CPU 50 % from 70 °C, 99 % from 75 °C in DUAL_MODE_LOW; no NIC sensor
     "DS1019+": {
@@ -237,6 +256,10 @@ MODEL_BAYS = {
     # bays 1-3 on JMB585 ports 2, 1, 0, bays 4-5 on the FCH SATA
     "DS1522+": {1: ("00:01.5", 2), 2: ("00:01.5", 1), 3: ("00:01.5", 0),
                 4: ("00:08.2", 0), 5: ("00:08.2", 1)},
+    # bays 1-3 on ports 1-3 of the JMB585 behind 00:01.5, bays 4-6 on ports 1-3 of the one
+    # behind 00:01.6; port 0 of each is an eSATA port (model.dtb of DSM 7.4.1)
+    "DS1621+": {1: ("00:01.5", 1), 2: ("00:01.5", 2), 3: ("00:01.5", 3),
+                4: ("00:01.6", 1), 5: ("00:01.6", 2), 6: ("00:01.6", 3)},
     # bays 1-2 on Marvell 88SE9235 ports 1, 2 (behind 00:13.0; port 3 is the eSATA),
     # bays 3-4 on the SoC SATA 00:12.0
     "DS920+": {1: ("00:13.0", 1), 2: ("00:13.0", 2), 3: ("00:12.0", 0), 4: ("00:12.0", 1)},
@@ -258,6 +281,10 @@ MODEL_BAYS = {
 # Fans with a tachometer, per model (the kernel publishes fan1 [and fan2]). Models not listed: 2.
 # DS220+: one fan; a second one read as missing would count as a fan failure every cycle.
 MODEL_FANS = {"DS220+": 1}
+# Fans on an ADT7490 instead of the uP: the hwmon name, the PWM output that drives them all
+# and its fan tachometers (DSM's scemd.xml fan_mapping_config: pwm2, orders 0 and 1, which
+# DSM reads as fan1_input and fan2_input).
+MODEL_ADT_FANS = {"DS1621+": {"hwmon": "adt7490", "pwm": 2, "fans": (1, 2)}}
 # M.2 slot -> PCIe root port of its NVMe controller, per model (model.dtb power_limit order,
 # as /usr/lib/synodeb/nvme-power-limit). The nvmeX names do not follow the slots (they can
 # swap between boots). Models not listed get no slot map: better none than a wrong one.
@@ -265,6 +292,8 @@ MODEL_M2 = {
     "DS923+": {1: "00:01.2", 2: "00:01.3"},
     # model.dtb nvme_slot@1/2 (DSM 7.4.1)
     "DS1522+": {1: "00:01.2", 2: "00:01.3"},
+    # model.dtb nvme_slot@1/2 (DSM 7.4.1)
+    "DS1621+": {1: "00:01.3", 2: "00:01.4"},
     "DS920+": {1: "00:14.1", 2: "00:14.0"},
     "DS423+": {1: "00:13.3", 2: "00:14.0"},
     # the DS918+ entry of DSM's NVMe table in scemd (DSM 7.3.2), measured with both slots filled (#15)
@@ -296,6 +325,10 @@ MODEL_LED_DIMMER = {
                 "levels": (0x7D, 0x4C, 0x41, 0x30), "default": 3},
     "DS918+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
+    # DS1621+: its led_brightness.xml (DSM 7.4.1, bus 1); that this is the bus of the RTC and the
+    # ADT7490 (AMDI0010 UID 3), as bus 1 is on the DS923+, is inferred, not checked on a unit
+    "DS1621+": {"bus_of": "adt7490", "addr": 0x2E, "reg": 0x00,
+                "levels": (0x7D, 0x4D, 0x40, 0x30), "default": 3},
     # DS1019+: its led_brightness.xml (DSM 7.4.1), the same as the DS918+ one
     "DS1019+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                 "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
@@ -979,6 +1012,7 @@ class Daemon:
         self.state = {"fan_duty": None, "fans": [], "fan_fail": False,
                       "up_current": None, "status_led": None, "events": []}
         self.dimmer = MODEL_LED_DIMMER.get(PRODUCT)
+        self.adt = MODEL_ADT_FANS.get(PRODUCT)
         d = self.dimmer
         self.state.update({"led_schedule_supported": bool(d), "led_level_min": 0 if d else None,
                            "led_level_max": len(d["levels"]) - 1 if d else None,
@@ -1044,6 +1078,33 @@ class Daemon:
             self.up.send(code)
             self.state["status_led"] = code
 
+    def adt_hwmon(self):
+        return hwmon_by_name(self.adt["hwmon"])
+
+    def set_duty(self, duty):
+        """Fan duty in %: the uP ('V'), or the PWM output of the ADT7490 in manual mode."""
+        if not self.adt:
+            self.up.send(f"V{duty:02d}")
+            return
+        dirs = self.adt_hwmon()
+        if not dirs:
+            log.error("no %s hwmon: fan duty %d%% not applied", self.adt["hwmon"], duty)
+        pwm = f"pwm{self.adt['pwm']}"
+        for d in dirs:
+            if not (write(f"{d}/{pwm}_enable", 1) and write(f"{d}/{pwm}", round(duty * 255 / 99))):
+                log.error("%s/%s: fan duty %d%% not applied", d, pwm, duty)
+
+    def fail_safe(self):
+        """Fans at full speed (may be called from a dying thread)."""
+        if not self.adt:
+            self.up.fail_safe()
+            return
+        try:
+            self.set_duty(99)
+            log.info("fan duty 99% (fail-safe)")
+        except OSError as e:
+            log.error("fan duty 99%% (fail-safe): %s", e)
+
     def publish_pwm(self):
         if self.state["fan_duty"] is None:
             return
@@ -1052,6 +1113,11 @@ class Daemon:
 
     def read_fans(self):
         """[{fan, rpm, alarm}] from hwmon "synology" (tach GPIO 68/69, measured by the kernel)."""
+        if self.adt:
+            dirs = self.adt_hwmon()
+            if not dirs:            # no reading: counts as a failure once it lasts
+                return [{"fan": n, "rpm": None, "alarm": None} for n in self.adt["fans"]]
+            return [f for f in fans_of(dirs, max(self.adt["fans"])) if f["fan"] in self.adt["fans"]]
         return fans_of(synology_hwmon(), MODEL_FANS.get(PRODUCT, 2))
 
     def read_current(self):
@@ -1086,9 +1152,11 @@ class Daemon:
             self.update_fan_fail()
             duty, critical = self.fan.duty(s, self.state["fan_fail"])
             if duty != self.state["fan_duty"]:
-                self.up.send(f"V{duty:02d}")
+                self.set_duty(duty)
                 log.info("fan duty %d%%", duty)
                 self.state["fan_duty"] = duty
+            elif self.adt:
+                self.set_duty(duty)      # again each cycle: the ADT7490 may bind late
             self.publish_pwm()
             self.read_current()
             problem = self.state["fan_fail"] or self.raid_degraded()
@@ -1346,7 +1414,7 @@ class Daemon:
             except BaseException:
                 log.exception("thread %s died, exiting so that systemd restarts the daemon",
                               target.__name__)
-                self.up.fail_safe()          # os._exit skips the finally of run()
+                self.fail_safe()             # os._exit skips the finally of run()
                 remove_status()
                 logging.shutdown()
                 os._exit(1)
@@ -1386,7 +1454,7 @@ class Daemon:
     def shutdown(self):
         """On every exit, also a crash: fans at full speed first, then the power-off setup.
         'C' (reboot) and '1' (power off) are sent by the kernel at the very end."""
-        self.up.fail_safe()
+        self.fail_safe()
         for step in (self.prepare_poweroff,
                      lambda: self.up.send("t"),   # fan-fail check off: fans stop at power-off
                      lambda: self.up.send("5"),   # shutting down: power LED blinks

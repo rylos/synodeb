@@ -33,6 +33,7 @@ platform directory, `platforms/<platform>/` (hardware notes and kernel sources):
 | platform | SoC | models |
 |---|---|---|
 | [r1000](../platforms/r1000/README.md) | AMD Ryzen Embedded R1000 | DS923+, DS1522+ (work in progress) |
+| [v1000](../platforms/v1000/README.md) | AMD Ryzen Embedded V1000 | DS1621+ (work in progress) |
 | [geminilake](../platforms/geminilake/README.md) | Intel Celeron J4125 | DS920+ |
 | [apollolake](../platforms/apollolake/README.md) | Intel Celeron J3455 | DS918+, DS1019+ (work in progress) |
 | [avoton](../platforms/avoton/README.md) | Intel Atom C2000 (Avoton) | DS415+ (work in progress) |

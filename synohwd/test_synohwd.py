@@ -552,6 +552,12 @@ check("fan tables DS920+ low disk", m.model_fan_tables("DS920+")["low"]["disk"][
 check("fan tables DS1522+ high cpu shutdown", m.model_fan_tables("DS1522+")["high"]["cpu_shutdown"], 95)
 check("m2 DS1522+ ports", m.MODEL_M2["DS1522+"], {1: "00:01.2", 2: "00:01.3"})
 check("ds1522 dimmer levels", m.MODEL_LED_DIMMER["DS1522+"]["levels"], (0x7D, 0x4C, 0x41, 0x30))
+check("m2 DS1621+ ports", m.MODEL_M2["DS1621+"], {1: "00:01.3", 2: "00:01.4"})
+check("ds1621 dimmer levels", m.MODEL_LED_DIMMER["DS1621+"]["levels"], (0x7D, 0x4D, 0x40, 0x30))
+check("ds1621 six bays", sorted(m.model_bays("DS1621+")), [1, 2, 3, 4, 5, 6])
+check("ds1621 bay 4: port 1 behind 00:01.6", m.model_bays("DS1621+")[4], ("00:01.6", 1))
+check("ds1621 fan floor 23% (raw 60)", m.model_fan_tables("DS1621+")["low"]["cpu"][0], (0, 23))
+check("ds1621 adt fans", m.MODEL_ADT_FANS["DS1621+"], {"hwmon": "adt7490", "pwm": 2, "fans": (1, 2)})
 for name, tables in [("DS923+", m.model_fan_tables("DS923+"))] + list(m.MODEL_FAN_TABLES.items()):
     for mode, t in tables.items():
         for k in ("disk", "nvme", "cpu", "nic"):
@@ -586,7 +592,7 @@ with tempfile.TemporaryDirectory() as d:
     check("m2 slot 1", got["1"], {"present": True, "controller": "nvme0", "device": "nvme0n1",
                                   "pci": "0000:05:00.0", "port": "0000:00:14.1"})
     check("m2 slot 2 device", got["2"]["device"], "nvme1n1")
-    check("m2 unknown model", m.m2_slots("DS1621+", f"{d}/class/nvme"), {})
+    check("m2 unknown model", m.m2_slots("DS9999+", f"{d}/class/nvme"), {})
 with tempfile.TemporaryDirectory() as d:
     # DS918+ with both slots filled, as measured in #15
     for ctrl, port, fn in (("nvme0", "0000:00:13.1", "0000:02:00.0"), ("nvme1", "0000:00:13.2", "0000:03:00.0")):
@@ -661,6 +667,40 @@ try:
     check("dimmer state", (dmn.state["led_level_now"], dmn.state["led_mode_now"]), (3, "normal"))
 finally:
     m.i2c_bus_of, m.i2c_write_byte = real_bus, real_write
+
+# --- DS1621+: fans on the ADT7490 (pwm2 manual, tachs fan1/fan2), no 'V' to the uP ---
+with tempfile.TemporaryDirectory() as d:
+    real_by_name = m.hwmon_by_name
+    adt = f"{d}/adt7490"
+    os.makedirs(adt)
+    for fn, v in {"pwm2": "0", "pwm2_enable": "2", "fan1_input": "1200", "fan1_alarm": "0",
+                  "fan2_input": "0", "fan2_alarm": "1", "fan3_input": "0", "fan3_alarm": "1"}.items():
+        with open(f"{adt}/{fn}", "w") as fh:
+            fh.write(v)
+
+    class NoUp:
+        def send(self, cmd):
+            raise AssertionError(f"uP command {cmd!r} on an ADT7490 model")
+
+        def fail_safe(self):
+            raise AssertionError("uP fail-safe on an ADT7490 model")
+
+    dmn_adt = m.Daemon.__new__(m.Daemon)
+    dmn_adt.adt, dmn_adt.up = m.MODEL_ADT_FANS["DS1621+"], NoUp()
+    m.hwmon_by_name = lambda n: [adt] if n == "adt7490" else []
+    try:
+        dmn_adt.set_duty(50)
+        check("adt duty 50%: pwm2 manual", (m.read(f"{adt}/pwm2_enable"), m.read(f"{adt}/pwm2")),
+              ("1", "129"))
+        dmn_adt.fail_safe()
+        check("adt fail-safe: pwm2 255", m.read(f"{adt}/pwm2"), "255")
+        check("adt fans: fan1 and fan2 only", [(f["fan"], f["rpm"], f["alarm"]) for f in dmn_adt.read_fans()],
+              [(1, 1200, 0), (2, 0, 1)])
+        m.hwmon_by_name = lambda n: []
+        check("adt hwmon missing: fans unreadable", [f["alarm"] for f in dmn_adt.read_fans()], [None, None])
+        dmn_adt.set_duty(99)                  # logged, no exception
+    finally:
+        m.hwmon_by_name = real_by_name
 
 
 def test_all():

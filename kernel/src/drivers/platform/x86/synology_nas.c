@@ -44,6 +44,23 @@
  * and eth3 0e.0. They are told by root port and switch port, as their bus
  * numbers move when the second M.2 slot (00:01.3) is used.
  *
+ * The DS1621+ (platform v1000, Ryzen Embedded V1500B, board "Bilby") has six bays
+ * on two JMB585 (behind 00:01.5 and 00:01.6, ports 1-3 each; port 0 of each is an
+ * eSATA port) whose power and presence are not GPIOs of the FCH but the pins of a
+ * TCA9555 I/O expander at 0x20 on the I2C bus of the RTC (AMDI0010 UID 3), as DSM's
+ * model.dtb says (syno_smbus_hdd_type "tca9555"). The expander is driven the way
+ * DSM drives it on this model (not yet checked on a unit running synodeb): both
+ * ports configured 0xAA (even pins outputs, odd pins inputs); bay n (1-4) is
+ * pin 2n-2 of port 0 for its power and pin 2n-1 for its presence, bays 5-6 the
+ * same on port 1; power and presence are active low. DSM spins all six up at once (syno_spinup_group <6>,
+ * delay 0). Its fans are on an ADT7490 at 0x2c on the same bus (adt7475 driver; DSM
+ * drives pwm2 for both), the disk LEDs on the LP3943 described in ACPI (LED3943),
+ * enabled by GPIO 86 (DSM's disk_led_ctrl), and the RTC is described in ACPI too
+ * (RTC35390). Three USB slots: VBUS on GPIO 42, 11 and 12. Its four Realtek RTL8111
+ * NICs (03:00.0-06:00.0, behind a PCIe switch on root port 00:01.1) carry no MAC
+ * address of their own; DSM has no netif_seq for it, so its eth0-eth3 follow the
+ * PCI order. The microcontroller is on AMDI0020:01, as on the DS923+.
+ *
  * The DS415+ (platform avoton, Atom C2538) has no Synology DMI names (the BIOS
  * says Insyde "MohonPeak", as on the DS2415+, and with a boot loader that does
  * not pass the EFI tables there is no DMI at all): it is told by the Avoton
@@ -127,8 +144,8 @@
 #include <asm/x86_init.h>
 
 #define DRV_NAME	"synology-nas"
-#define MAX_BAYS	5
-#define NUM_USB		2
+#define MAX_BAYS	6
+#define NUM_USB		3
 #define NUM_FANS	2
 #define UP_UART_BAUD	9600	/* the microcontroller only answers at 9600 */
 
@@ -246,6 +263,22 @@ static struct gpiod_lookup_table ds1522_gpios = {
 		GPIO_LOOKUP_IDX(AMD_GPIO, 16, "present", 4, GPIO_ACTIVE_LOW),
 		GPIO_LOOKUP_IDX(AMD_GPIO, 68, "fan-tach", 0, GPIO_ACTIVE_HIGH),
 		GPIO_LOOKUP_IDX(AMD_GPIO, 69, "fan-tach", 1, GPIO_ACTIVE_HIGH),
+		{ }
+	},
+};
+
+/*
+ * DS1621+ (model.dtb of DSM 7.4.1): USB VBUS of usb_slot@1-3 (ports 1-2/2-2, 3-1/4-1,
+ * 1-3/2-3), active high; disk LED enable 86 (DSM's disk_led_ctrl). The bays are on
+ * the TCA9555 (struct syno_model tca9555), the fans on the ADT7490.
+ */
+static struct gpiod_lookup_table ds1621_gpios = {
+	.dev_id = DRV_NAME,
+	.table = {
+		GPIO_LOOKUP_IDX(AMD_GPIO, 42, "usb-vbus", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(AMD_GPIO, 11, "usb-vbus", 1, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(AMD_GPIO, 12, "usb-vbus", 2, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(AMD_GPIO, 86, "disk-led-ctrl", 0, GPIO_ACTIVE_HIGH),
 		{ }
 	},
 };
@@ -401,6 +434,12 @@ struct syno_model {
 	 * at 0x60 on the I2C adapter whose name starts with lp3943_bus.
 	 */
 	const char *lp3943_bus;
+	/*
+	 * I2C address of a TCA9555 that switches the bay power and reads the bay
+	 * presence (DS1621+), on the adapter of rtc_bus_hid/rtc_bus_uid; 0: GPIOs.
+	 */
+	unsigned short tca9555;
+	unsigned short adt7490;		/* fan controller there (DS1621+), 0: none */
 	enum syno_up up;		/* microcontroller UART */
 	unsigned int up_devfn;		/* UP_LPSS: its PCI function (0: 00:18.0) */
 	/*
@@ -441,6 +480,26 @@ static const struct syno_model ds1522plus = {
 	.atmega_leds = true,
 	.up = UP_AMD,
 	.nics = ds1522_nics,
+};
+
+/* no netif_seq in DSM's synoinfo.conf: eth0-eth3 (LAN 1-4) in PCI order */
+static const char * const ds1621_nics[] = {
+	"0000:03:00.0", "0000:04:00.0", "0000:05:00.0", "0000:06:00.0", NULL
+};
+
+static const struct syno_model ds1621plus = {
+	.name = "DS1621+",
+	.bays = 6,
+	.spinup_groups = "6",
+	.spinup_delay = 0,
+	.gpios = &ds1621_gpios,
+	.gpio_chip = AMD_GPIO,
+	.rtc_bus_hid = "AMDI0010", .rtc_bus_uid = "3",
+	.rtc_acpi_hid = "RTC35390",
+	.tca9555 = 0x20,
+	.adt7490 = 0x2c,
+	.up = UP_AMD,
+	.nics = ds1621_nics,
 };
 
 /* DSM: eth0 (LAN 1) is 03:00.0, eth1 (LAN 2) is 02:00.0 */
@@ -540,6 +599,7 @@ static const struct syno_model *model;
 struct syno_bay {
 	struct gpio_desc *power;
 	struct gpio_desc *present;
+	bool has_power, has_present;	/* a GPIO or a TCA9555 pin */
 	bool state;		/* debounced presence */
 	bool pending;		/* last raw read differs from state */
 	unsigned int stable;	/* equal raw reads since the change */
@@ -574,6 +634,8 @@ struct syno {
 	long fan_pwm;
 	unsigned long last_power_on;
 	struct mutex lock;		/* bay power and debounce state */
+	struct i2c_adapter *tca;	/* TCA9555 bays: its adapter */
+	struct mutex tca_lock;		/* read-modify-write of its output ports */
 	struct delayed_work poll;
 	void __iomem *up;
 	struct pci_dev *up_pci;		/* LPSS UART kept powered (UP_LPSS) */
@@ -582,23 +644,88 @@ struct syno {
 
 /* ---------------------------------------------------------------- bays */
 
+/*
+ * TCA9555 bays (DS1621+), as DSM drives them: registers 0/1 input
+ * ports, 2/3 output ports, 6/7 configuration (1 = input). Bay b (0-based) is on
+ * port b / 4: its power on pin 2 * (b % 4), an output, low = on; its presence on
+ * the next pin, an input, low = disk present.
+ */
+#define TCA9555_INPUT		0x00
+#define TCA9555_OUTPUT		0x02
+#define TCA9555_CONFIG		0x06
+#define TCA9555_DSM_CONFIG	0xaa	/* even pins outputs, odd pins inputs */
+
+static int syno_tca_read(struct syno *ds, u8 reg)
+{
+	union i2c_smbus_data data;
+	int ret;
+
+	ret = i2c_smbus_xfer(ds->tca, model->tca9555, 0, I2C_SMBUS_READ, reg,
+			     I2C_SMBUS_BYTE_DATA, &data);
+	return ret < 0 ? ret : data.byte;
+}
+
+static int syno_tca_write(struct syno *ds, u8 reg, u8 val)
+{
+	union i2c_smbus_data data = { .byte = val };
+
+	return i2c_smbus_xfer(ds->tca, model->tca9555, 0, I2C_SMBUS_WRITE, reg,
+			      I2C_SMBUS_BYTE_DATA, &data);
+}
+
+/* 1 = on/present, 0 = off/empty, < 0 = the expander did not answer */
+static int syno_tca_bit(struct syno *ds, u8 reg, int bay, int pin)
+{
+	int val = syno_tca_read(ds, reg + bay / 4);
+
+	return val < 0 ? val : !(val & BIT(2 * (bay % 4) + pin));
+}
+
+static int syno_tca_set_power(struct syno *ds, int bay, bool on)
+{
+	u8 reg = TCA9555_OUTPUT + bay / 4, bit = BIT(2 * (bay % 4));
+	int val, ret;
+
+	mutex_lock(&ds->tca_lock);
+	val = syno_tca_read(ds, reg);
+	ret = val < 0 ? val : syno_tca_write(ds, reg, on ? val & ~bit : val | bit);
+	mutex_unlock(&ds->tca_lock);
+	return ret;
+}
+
 static bool bay_powered(struct syno *ds, int bay)
 {
+	if (ds->tca)
+		return ds->bay[bay].has_power &&
+		       syno_tca_bit(ds, TCA9555_OUTPUT, bay, 0) > 0;
 	return ds->bay[bay].power && gpiod_get_value_cansleep(ds->bay[bay].power) > 0;
+}
+
+/* 1 = disk present, 0 = empty, < 0 = unknown (no pin, or a read error) */
+static int bay_read_present(struct syno *ds, int bay)
+{
+	if (!ds->bay[bay].has_present)
+		return -ENODEV;
+	if (ds->tca)
+		return syno_tca_bit(ds, TCA9555_INPUT, bay, 1);
+	return gpiod_get_value_cansleep(ds->bay[bay].present);
 }
 
 static bool bay_present(struct syno *ds, int bay)
 {
-	return ds->bay[bay].present && gpiod_get_value_cansleep(ds->bay[bay].present) > 0;
+	return bay_read_present(ds, bay) > 0;
 }
 
 static int bay_set_power(struct syno *ds, int bay, bool on)
 {
 	int ret;
 
-	if (!ds->bay[bay].power)
+	if (!ds->bay[bay].has_power)
 		return -ENODEV;
-	ret = gpiod_set_value_cansleep(ds->bay[bay].power, on);
+	if (ds->tca)
+		ret = syno_tca_set_power(ds, bay, on);
+	else
+		ret = gpiod_set_value_cansleep(ds->bay[bay].power, on);
 	if (ret)
 		return ret;
 	if (on)
@@ -634,18 +761,22 @@ static void syno_spinup(struct syno *ds)
 		bool powered_any = false;
 
 		for (i = 0; i < group[g] && bay < nbays; i++, bay++) {
-			bool present = bay_present(ds, bay);
+			int r = bay_read_present(ds, bay);
+			bool present = r > 0;
 
 			ds->bay[bay].state = present;
-			if (!ds->bay[bay].power)
+			if (!ds->bay[bay].has_power)
 				continue;
 			if (bay_powered(ds, bay)) {
 				dev_info(ds->dev, "bay %d already powered (%s)\n",
 					 bay + 1, present ? "disk present" : "empty");
 				continue;
 			}
-			/* a bay without a usable presence pin is powered, as DSM powers all its bays */
-			if (!present && !power_empty_bays && ds->bay[bay].present)
+			/*
+			 * a bay without a usable presence pin, or whose presence cannot be
+			 * read, is powered, as DSM powers all its bays
+			 */
+			if (!present && !power_empty_bays && r == 0)
 				continue;
 			if (!powered_any && g > 0 && spinup_secs &&
 			    time_before(jiffies, ds->last_power_on + spinup_secs * HZ)) {
@@ -669,10 +800,14 @@ static void syno_bays_poll(struct syno *ds)
 	for (bay = 0; bay < ds->nbays; bay++) {
 		struct syno_bay *b = &ds->bay[bay];
 		bool present;
+		int r;
 
-		if (!b->present)
+		if (!b->has_present)
 			continue;
-		present = bay_present(ds, bay);
+		r = bay_read_present(ds, bay);
+		if (r < 0)
+			continue;	/* unknown: leave the bay as it is */
+		present = r;
 		if (present == b->state) {
 			b->pending = false;
 			b->stable = 0;
@@ -686,7 +821,7 @@ static void syno_bays_poll(struct syno *ds)
 		}
 		if (++b->stable < 3 || b->stable * syno_poll_ms() < 200)
 			continue;
-		if (present && hotplug && !power_empty_bays && b->power &&
+		if (present && hotplug && !power_empty_bays && b->has_power &&
 		    !bay_powered(ds, bay) && spinup_secs &&
 		    time_before(jiffies, ds->last_power_on + spinup_secs * HZ))
 			continue;	/* another disk is spinning up: retry later */
@@ -695,7 +830,7 @@ static void syno_bays_poll(struct syno *ds)
 		b->stable = 0;
 		dev_info(ds->dev, "bay %d: disk %s\n", bay + 1,
 			 present ? "inserted" : "removed");
-		if (!hotplug || !b->power)
+		if (!hotplug || !b->has_power)
 			continue;
 		if (present && !bay_powered(ds, bay))
 			bay_set_power(ds, bay, true);
@@ -943,6 +1078,7 @@ BAY_ATTRS(2);
 BAY_ATTRS(3);
 BAY_ATTRS(4);
 BAY_ATTRS(5);
+BAY_ATTRS(6);
 
 static int vbus_get(struct syno *ds, int port)
 {
@@ -956,11 +1092,14 @@ static int vbus_set(struct syno *ds, int port, bool on)
 	return gpiod_direction_output(ds->vbus[port], on);
 }
 
-/* usb_vbus: both slots ("a b" on read, one value for both on write) */
+/* usb_vbus: all slots ("a b", "a b c" with three, on read; one value for all on write) */
 static ssize_t usb_vbus_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
 	struct syno *ds = dev_get_drvdata(dev);
 
+	if (ds->vbus[2])
+		return sysfs_emit(buf, "%d %d %d\n", vbus_get(ds, 0), vbus_get(ds, 1),
+				  vbus_get(ds, 2));
 	return sysfs_emit(buf, "%d %d\n", vbus_get(ds, 0), vbus_get(ds, 1));
 }
 
@@ -976,11 +1115,13 @@ static ssize_t usb_vbus_store(struct device *dev, struct device_attribute *attr,
 	ret = vbus_set(ds, 0, on);
 	if (!ret)
 		ret = vbus_set(ds, 1, on);
+	if (!ret && ds->vbus[2])
+		ret = vbus_set(ds, 2, on);
 	return ret ?: count;
 }
 static DEVICE_ATTR_RW(usb_vbus);
 
-/* usbN_vbus: one slot (1 = GPIO 42, ports 1-2/2-2; 2 = GPIO 40, ports 1-3/2-3) */
+/* usbN_vbus: one slot (DS923+: 1 = GPIO 42, ports 1-2/2-2; 2 = GPIO 40, ports 1-3/2-3) */
 static int attr_usb(struct device_attribute *attr)
 {
 	return attr->attr.name[3] - '1';
@@ -1007,6 +1148,8 @@ static struct device_attribute dev_attr_usb1_vbus =
 	__ATTR(usb1_vbus, 0644, usb_slot_vbus_show, usb_slot_vbus_store);
 static struct device_attribute dev_attr_usb2_vbus =
 	__ATTR(usb2_vbus, 0644, usb_slot_vbus_show, usb_slot_vbus_store);
+static struct device_attribute dev_attr_usb3_vbus =
+	__ATTR(usb3_vbus, 0644, usb_slot_vbus_show, usb_slot_vbus_store);
 
 static struct attribute *syno_attrs[] = {
 	&dev_attr_bay1_power.attr, &dev_attr_bay1_present.attr,
@@ -1014,7 +1157,9 @@ static struct attribute *syno_attrs[] = {
 	&dev_attr_bay3_power.attr, &dev_attr_bay3_present.attr,
 	&dev_attr_bay4_power.attr, &dev_attr_bay4_present.attr,
 	&dev_attr_bay5_power.attr, &dev_attr_bay5_present.attr,
+	&dev_attr_bay6_power.attr, &dev_attr_bay6_present.attr,
 	&dev_attr_usb_vbus.attr, &dev_attr_usb1_vbus.attr, &dev_attr_usb2_vbus.attr,
+	&dev_attr_usb3_vbus.attr,
 	NULL
 };
 
@@ -1026,10 +1171,12 @@ static umode_t syno_attr_visible(struct kobject *kobj, struct attribute *attr, i
 	if (!strncmp(attr->name, "bay", 3) && attr->name[3] - '1' >= ds->nbays)
 		return 0;
 	if (!strncmp(attr->name, "bay", 3) && strstr(attr->name, "_present") &&
-	    !ds->bay[attr->name[3] - '1'].present)
+	    !ds->bay[attr->name[3] - '1'].has_present)
 		return 0;		/* presence pin refused by the GPIO driver */
 	if (!strncmp(attr->name, "usb", 3) && !ds->vbus[0] && !ds->vbus[1])
 		return 0;		/* no VBUS switch (DS415+) */
+	if (attr == &dev_attr_usb3_vbus.attr && !ds->vbus[2])
+		return 0;		/* two USB slots */
 	return attr->mode;
 }
 
@@ -1121,7 +1268,8 @@ static const struct software_node syno_rtc_swnode = {
 
 /*
  * r1000: the I2C bus AMDI0010 with _UID 3 carries the RTC and the LED
- * controller, which the BIOS does not describe.
+ * controller, which the BIOS does not describe (v1000: the TCA9555 of the
+ * bays and the ADT7490 of the fans).
  */
 static bool is_syno_adapter(struct device *dev)
 {
@@ -1240,6 +1388,11 @@ static void syno_i2c_register(struct work_struct *work)
 	syno_i2c_add(i2c_verify_adapter(dev), &rtc, "S-35390A RTC");
 	if (model->atmega_leds)
 		syno_i2c_add(i2c_verify_adapter(dev), &leds, "ATmega1608 LEDs");
+	if (model->adt7490) {
+		struct i2c_board_info adt = { I2C_BOARD_INFO("adt7490", model->adt7490) };
+
+		syno_i2c_add(i2c_verify_adapter(dev), &adt, "ADT7490 fan controller");
+	}
 	put_device(dev);
 }
 
@@ -1394,6 +1547,53 @@ static void syno_up_map(struct syno *ds)
 		dev_warn(ds->dev, "microcontroller UART not mapped\n");
 }
 
+static void syno_tca_put(void *data)
+{
+	i2c_put_adapter(data);
+}
+
+/*
+ * TCA9555 bays: find the adapter (it may probe after this driver: defer), then
+ * configure the ports as DSM does. The output ports keep their value: after a
+ * warm reboot the bays stay powered, after power-on they are all off.
+ */
+static int syno_tca_init(struct syno *ds)
+{
+	struct i2c_adapter *adap;
+	struct device *dev;
+	int i, out0, out1, ret;
+
+	dev = bus_find_device(&i2c_bus_type, NULL, NULL, match_adapter);
+	if (!dev)
+		return -EPROBE_DEFER;
+	adap = i2c_get_adapter(i2c_adapter_id(i2c_verify_adapter(dev)));
+	put_device(dev);
+	if (!adap)
+		return -EPROBE_DEFER;
+	ret = devm_add_action_or_reset(ds->dev, syno_tca_put, adap);
+	if (ret)
+		return ret;
+	ds->tca = adap;
+	out0 = syno_tca_read(ds, TCA9555_OUTPUT);
+	out1 = syno_tca_read(ds, TCA9555_OUTPUT + 1);
+	if (out0 < 0 || out1 < 0) {
+		ds->tca = NULL;
+		return out0 < 0 ? out0 : out1;
+	}
+	ret = syno_tca_write(ds, TCA9555_CONFIG, TCA9555_DSM_CONFIG);
+	if (!ret)
+		ret = syno_tca_write(ds, TCA9555_CONFIG + 1, TCA9555_DSM_CONFIG);
+	if (ret) {
+		ds->tca = NULL;
+		return ret;
+	}
+	for (i = 0; i < ds->nbays; i++)
+		ds->bay[i].has_power = ds->bay[i].has_present = true;
+	dev_info(ds->dev, "bays on the TCA9555 at 0x%02x on %s (outputs %02x %02x)\n",
+		 model->tca9555, dev_name(&adap->dev), out0, out1);
+	return 0;
+}
+
 static int syno_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
@@ -1408,6 +1608,7 @@ static int syno_probe(struct platform_device *pdev)
 	ds->dev = dev;
 	ds->nbays = model->bays;
 	mutex_init(&ds->lock);
+	mutex_init(&ds->tca_lock);
 	ds->last_power_on = jiffies - spinup_secs * HZ - 1;
 	platform_set_drvdata(pdev, ds);
 
@@ -1431,7 +1632,15 @@ static int syno_probe(struct platform_device *pdev)
 		}
 	}
 
-	for (i = 0; i < ds->nbays; i++) {
+	if (model->tca9555) {
+		ret = syno_tca_init(ds);
+		if (ret == -EPROBE_DEFER)
+			return dev_err_probe(dev, ret, "waiting for the I2C adapter of the bays\n");
+		if (ret)
+			dev_err(dev, "TCA9555 at 0x%02x: %d, bays not managed\n", model->tca9555, ret);
+	}
+
+	for (i = 0; i < ds->nbays && !model->tca9555; i++) {
 		struct syno_bay *b = &ds->bay[i];
 
 		b->present = devm_gpiod_get_index(dev, "present", i, GPIOD_IN);
@@ -1444,6 +1653,7 @@ static int syno_probe(struct platform_device *pdev)
 				i + 1, b->present);
 			b->present = NULL;
 		}
+		b->has_present = b->present;
 		b->power = devm_gpiod_get_index(dev, "power", i, GPIOD_ASIS);
 		if (IS_ERR(b->power)) {
 			dev_err(dev, "bay %d power gpio: %pe\n", i + 1, b->power);
@@ -1456,6 +1666,7 @@ static int syno_probe(struct platform_device *pdev)
 			dev_err(dev, "bay %d power output: %d\n", i + 1, ret);
 			b->power = NULL;
 		}
+		b->has_power = b->power;
 	}
 
 	/*
@@ -1471,7 +1682,7 @@ static int syno_probe(struct platform_device *pdev)
 		dev_info(dev, "NIC PHYs reset\n");
 	}
 
-	/* models with a disk LED enable (DS920+, DS918+, DS415+): on, as DSM leaves it */
+	/* models with a disk LED enable (DS920+, DS918+, DS415+, DS1621+): on, as DSM leaves it */
 	ds->disk_led_ctrl = devm_gpiod_get_optional(dev, "disk-led-ctrl", GPIOD_OUT_HIGH);
 	if (IS_ERR(ds->disk_led_ctrl)) {
 		dev_warn(dev, "disk LED enable gpio: %pe\n", ds->disk_led_ctrl);
@@ -1482,7 +1693,10 @@ static int syno_probe(struct platform_device *pdev)
 		int irq;
 
 		ds->fan_rpm[i] = -1;
-		ds->tach[i] = devm_gpiod_get_index(dev, "fan-tach", i, GPIOD_IN);
+		/* DS1621+: the tachometers are read by the ADT7490 */
+		ds->tach[i] = devm_gpiod_get_index_optional(dev, "fan-tach", i, GPIOD_IN);
+		if (!ds->tach[i])
+			continue;
 		if (IS_ERR(ds->tach[i])) {
 			dev_warn(dev, "fan %d tach gpio: %pe\n", i + 1, ds->tach[i]);
 			ds->tach[i] = NULL;
@@ -1583,6 +1797,14 @@ static const struct dmi_system_id syno_dmi[] = {
 			DMI_EXACT_MATCH(DMI_PRODUCT_NAME, "DS1522+"),
 		},
 		.driver_data = (void *)&ds1522plus,
+	},
+	{
+		/* BIOS M.012.00 (#25) */
+		.matches = {
+			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Synology Inc."),
+			DMI_EXACT_MATCH(DMI_PRODUCT_NAME, "DS1621+"),
+		},
+		.driver_data = (void *)&ds1621plus,
 	},
 	{
 		/* this BIOS (M.412.00) says "Synology", not "Synology Inc." */
@@ -1711,5 +1933,5 @@ err_table:
 module_init(syno_init);
 
 MODULE_AUTHOR("Marco Ziliani <508111+rylos@users.noreply.github.com>");
-MODULE_DESCRIPTION("Synology NAS platform (DS923+, DS1522+, DS920+, DS423+, DS918+, DS1019+, DS415+): bays, USB VBUS, fans, RTC/LED devices, microcontroller shutdown");
+MODULE_DESCRIPTION("Synology NAS platform (DS923+, DS1522+, DS1621+, DS920+, DS423+, DS918+, DS1019+, DS415+): bays, USB VBUS, fans, RTC/LED devices, microcontroller shutdown");
 MODULE_LICENSE("GPL");

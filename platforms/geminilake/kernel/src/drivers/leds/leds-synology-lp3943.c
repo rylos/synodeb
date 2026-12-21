@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
  * Disk LEDs of Synology NAS with a TI LP3943 LED driver (DS920+ and other
- * Gemini Lake models, DS918+, DS1019+, DS415+).
+ * Gemini Lake models, DS918+, DS1019+, DS415+, DS1621+).
  *
  * The BIOS describes the LP3943 in ACPI as "LED3943" (on the SMBus of the
- * DS920+, address 0x60). Its 16 open-drain outputs each sink one LED; the
+ * DS920+, address 0x60; on the I2C bus AMDI0010 UID 3 of the DS1621+). Its 16 open-drain outputs each sink one LED; the
  * mode of output n is 2 bits in register LS0 + n / 4 (00 off, 01 on, 10/11
  * blink at PWM0/PWM1). The wiring is the one of DSM's model.dtb: output 2n is
  * the green LED of bay n + 1, output 2n + 1 its orange LED.
@@ -36,7 +36,7 @@
 
 static unsigned int bays;
 module_param(bays, uint, 0444);
-MODULE_PARM_DESC(bays, "Number of bays (two LEDs each, at most 8; default: 2 on the DS220+, 5 on the DS1019+, else 4)");
+MODULE_PARM_DESC(bays, "Number of bays (two LEDs each, at most 8; default: 2 on the DS220+, 5 on the DS1019+, 6 on the DS1621+, else 4)");
 
 struct lp3943_led {
 	struct led_classdev cdev;
@@ -99,9 +99,11 @@ static int lp3943_probe(struct i2c_client *client)
 	/*
 	 * DS220+: two bays (model.dtb syno_led0-3); its outputs 4-7 are left alone.
 	 * DS1019+: five bays (outputs 0-9, as DSM maps them)
+	 * DS1621+: six bays (model.dtb syno_led0-11)
 	 */
 	unsigned int nbays = bays ?: dmi_match(DMI_PRODUCT_NAME, "DS220+") ? 2 :
-				     dmi_match(DMI_PRODUCT_NAME, "DS1019+") ? 5 : 4;
+				     dmi_match(DMI_PRODUCT_NAME, "DS1019+") ? 5 :
+				     dmi_match(DMI_PRODUCT_NAME, "DS1621+") ? 6 : 4;
 	unsigned int i, n = min(nbays, LP3943_OUTPUTS / 2) * 2;
 	int ret;
 
