@@ -1,0 +1,154 @@
+# First look at new issues and pull requests from people outside the project: Claude reads the
+# issue or the diff together with the repository docs and posts one short comment (what is
+# missing from a hardware report, which doc answers a question, problems in a diff). It never
+# labels, closes, edits or approves anything, and it runs once per issue or pull request.
+#
+# Two jobs, so that the model never runs next to a token that can write:
+#   read  - repository and issue/PR read-only; Claude gets only Read, Grep and Glob inside the
+#           checkout, with no shell and no network tools; its answer is validated JSON.
+#   post  - no model and no Claude credentials; posts the answer after a few sanity checks.
+# pull_request_target is used so that pull requests from forks get a review too: it checks
+# out the base branch only, and the pull request is read as a diff, never checked out or run.
+#
+# Needs the repository secret CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`).
+name: first-look
+
+on:
+  issues:
+    types: [opened]
+  pull_request_target:
+    types: [opened, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: first-look-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+env:
+  CLAUDE_CODE_VERSION: 2.1.353
+  CLAUDE_MODEL: claude-opus-5-5
+
+jobs:
+  read:
+    if: >-
+      github.repository == 'rylos/synodeb' && (
+        (github.event_name == 'issues' &&
+         github.event.issue.user.type != 'Bot' &&
+         !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)) ||
+        (github.event_name == 'pull_request_target' &&
+         !github.event.pull_request.draft &&
+         github.event.pull_request.user.type != 'Bot' &&
+         !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      answer: ${{ steps.claude.outputs.answer }}
+    steps:
+      # The base branch (the default for both events): trusted docs and instructions only.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Collect the issue or pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+        run: |
+          set -eu
+          in=.first-look-input
+          mkdir -p "$in/attachments"
+          : > "$in/attachments.txt"
+          if [ "$EVENT" = issues ]; then
+            gh issue view "$NUMBER" --repo "$REPO" --json number,title,body,author,createdAt > "$in/item.json"
+            # Text files attached to the issue (hardware reports): at most 4, 2 MB each.
+            jq -r .body "$in/item.json" |
+              grep -oE 'https://github\.com/user-attachments/files/[0-9]+/[A-Za-z0-9._%+-]+' |
+              sort -u | head -n 4 |
+              while read -r url; do
+                name=$(basename "$url")
+                if curl -fsSL --max-time 30 --max-filesize 2000000 -o "$in/attachments/$name" "$url" &&
+                   grep -Iq . "$in/attachments/$name"; then
+                  echo "fetched: $name" >> "$in/attachments.txt"
+                else
+                  rm -f "$in/attachments/$name"
+                  echo "not fetched (not text, too large or unavailable): $name" >> "$in/attachments.txt"
+                fi
+              done
+          else
+            gh pr view "$NUMBER" --repo "$REPO" \
+              --json number,title,body,author,baseRefName,additions,deletions,changedFiles,files > "$in/item.json"
+            gh pr diff "$NUMBER" --repo "$REPO" > "$in/diff.patch"
+            if [ "$(wc -c < "$in/diff.patch")" -gt 400000 ]; then
+              head -c 400000 "$in/diff.patch" > "$in/diff.cut" && mv "$in/diff.cut" "$in/diff.patch"
+              touch "$in/diff-truncated"
+            fi
+          fi
+
+      - name: Install Claude Code
+        run: npm install --global --no-fund --no-audit "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
+
+      - name: Claude
+        id: claude
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          PROMPT: ${{ github.event_name == 'issues' && 'issue' || 'pr' }}
+        run: |
+          set -eu
+          schema='{"type":"object","properties":{"post":{"type":"boolean"},"comment":{"type":"string"}},"required":["post","comment"],"additionalProperties":false}'
+          # Read, Grep and Glob only, and in dontAsk mode nothing outside the checkout is allowed.
+          claude -p "$(cat ".github/first-look/$PROMPT.md")" \
+            --model "$CLAUDE_MODEL" \
+            --tools Read,Grep,Glob \
+            --permission-mode dontAsk \
+            --strict-mcp-config \
+            --setting-sources project \
+            --no-session-persistence \
+            --max-turns 40 \
+            --output-format json \
+            --json-schema "$schema" < /dev/null > "$RUNNER_TEMP/result.json"
+          jq '{subtype, num_turns, duration_ms, permission_denials}' "$RUNNER_TEMP/result.json"
+          answer=$(jq -c '.structured_output // empty' "$RUNNER_TEMP/result.json")
+          [ -n "$answer" ] || { echo "no structured answer" >&2; exit 1; }
+          echo "answer=$answer" >> "$GITHUB_OUTPUT"
+
+  post:
+    needs: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Post the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          ANSWER: ${{ needs.read.outputs.answer }}
+        run: |
+          set -eu
+          python3 -I - <<'EOF'
+          import json, os, re, subprocess, sys
+          answer = json.loads(os.environ["ANSWER"])
+          comment = answer.get("comment", "").strip()
+          if not answer.get("post") or not comment:
+              print("nothing to post"); sys.exit(0)
+          if len(comment) > 6000:
+              sys.exit("comment too long, not posted")
+          if re.search(r"sk-ant-|gh[pousr]_[A-Za-z0-9]{20,}|BEGIN [A-Z ]*PRIVATE KEY", comment):
+              sys.exit("comment looks like it contains a credential, not posted")
+          # No notifications from this comment: break every @mention.
+          comment = re.sub(r"@(?=[A-Za-z0-9])", "@\u200b", comment)
+          body = (comment + "\n\n<sub>Automated first look by Claude, from the repository "
+                  "docs and code. The maintainer will follow up.</sub>")
+          subprocess.run(["gh", "api", f"repos/{os.environ['REPO']}/issues/{os.environ['NUMBER']}/comments",
+                          "-f", f"body={body}", "--silent"], check=True)
+          print("posted")
+          EOF

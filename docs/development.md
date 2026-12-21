@@ -83,3 +83,10 @@ The workflow [`test`](../.github/workflows/test.yml) runs on every push and pull
 synohwd tests, the expansion-unit driver tests, a check that the packaged `synohwd` is the same
 as `synohwd/synohwd.py`, a check that the board files match their copies
 (`tools/sync-boards.py --check`), and shellcheck on the shell scripts.
+
+The workflow [`first-look`](../.github/workflows/first-look.yml) gives new issues and pull
+requests from outside the project one automated comment: what a hardware report still lacks,
+which page answers a question, problems in a diff. Claude reads the issue or the diff with the
+repository (instructions in [`.github/first-look/`](../.github/first-look/) and `CLAUDE.md`)
+using read-only file tools; a separate job without model access posts the answer. It never
+labels, closes or approves anything. It needs the repository secret `CLAUDE_CODE_OAUTH_TOKEN`.
