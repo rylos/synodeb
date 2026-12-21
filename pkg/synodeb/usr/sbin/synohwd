@@ -325,8 +325,8 @@ MODEL_LED_DIMMER = {
                 "levels": (0x7D, 0x4C, 0x41, 0x30), "default": 3},
     "DS918+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
-    # DS1621+: its led_brightness.xml (DSM 7.4.1, bus 1); that this is the bus of the RTC and the
-    # ADT7490 (AMDI0010 UID 3), as bus 1 is on the DS923+, is inferred, not checked on a unit
+    # DS1621+: its led_brightness.xml (DSM 7.4.1, bus 1: under DSM i2c-1 is the bus of the ADT7490
+    # and the RTC, AMDI0010 UID 3, #25)
     "DS1621+": {"bus_of": "adt7490", "addr": 0x2E, "reg": 0x00,
                 "levels": (0x7D, 0x4D, 0x40, 0x30), "default": 3},
     # DS1019+: its led_brightness.xml (DSM 7.4.1), the same as the DS918+ one
