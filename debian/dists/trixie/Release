@@ -1,24 +1,24 @@
 Architectures: amd64
 Codename: trixie
 Components: main
-Date: Sun, 20 Dec 2026 23:34:35 +0000
+Date: Mon, 21 Dec 2026 00:05:55 +0000
 Description: synodeb: Debian on Synology NAS
 Label: synodeb
 Origin: synodeb
 Suite: trixie
 MD5Sum:
- c252836092280d42b201a4878e252d6c            37824 main/binary-amd64/Packages
- 0f0dc9f2748180bd2cd4f2b8c3da0423            10213 main/binary-amd64/Packages.gz
- 3273a2c4df9fdb71c59916272b50c6aa             9200 main/binary-amd64/Packages.xz
+ 199f25b43554d2fc55f58391b57ededa            37836 main/binary-amd64/Packages
+ 908e04ebc127c888f7f5c9528d93bfc3            10201 main/binary-amd64/Packages.gz
+ d7ca9c54b2d7fefcaee9f07fb1880080             9180 main/binary-amd64/Packages.xz
 SHA1:
- 2df53b433ad8072e585a44bec8b804dcdffacea9            37824 main/binary-amd64/Packages
- 48152b95ce274e8aba4e54585d4580b15d862953            10213 main/binary-amd64/Packages.gz
- 0541f9aa2c2259223d77d35e931694deb00a4b1d             9200 main/binary-amd64/Packages.xz
+ b47866dfbac45a29daa7c1f7ae7efa189657a488            37836 main/binary-amd64/Packages
+ 9f827eb432c558e861ffbff5db3b5feaf2de839d            10201 main/binary-amd64/Packages.gz
+ 10e13120de6d188400d91f145d61619cadae86b6             9180 main/binary-amd64/Packages.xz
 SHA256:
- c3bf11b0c5355a1bbca6bbf248119a7cdcef9562b9f1581787713785585c725e            37824 main/binary-amd64/Packages
- 43e4f1097832d05cadb9d980764ae20e994088a55dcc41925949e7f04c7c883a            10213 main/binary-amd64/Packages.gz
- a201ae8de5265b572a8b125c5ae57bdf7b425ad90fa606025fe30dda618a7bb5             9200 main/binary-amd64/Packages.xz
+ c7077a85d14ff672301e04f5fd8d7c006d8a0751e1aa833a3bb35945819e7a85            37836 main/binary-amd64/Packages
+ a66c8d6ef2d8cd5b986cf2dd17baffcfbb34d21a437005b2c3ffb037e83beb5f            10201 main/binary-amd64/Packages.gz
+ 8f9510f2be672eee803f778fb4b6d10298e1f011ca994319571732f74fb36644             9180 main/binary-amd64/Packages.xz
 SHA512:
- d002d7a40bd23407923beeecb84abeaeeaff14c7703a6b86382981fcb185282478563b25505dbd618f6e16f232f7a983d8e82237345a4ba8fe148221b1d54c62            37824 main/binary-amd64/Packages
- 3262243a49936815b312a1b82802f65b96cbfc65ae5cd3220a848126423d8595539de8972c9a989885925fe3a8c925366616c01e618d0cf025f30af926387845            10213 main/binary-amd64/Packages.gz
- 8019d8c3d052c7722ee35229a98a147d19451fc17d91da5a274ac279db635c6551c923eca5ef473d666f2b74764b3a85c607513a0d9c421dba557b74194d6470             9200 main/binary-amd64/Packages.xz
+ 06bbe91584709901cde33092c39d9e3a374e450bfc646397acbad66c72d2ed26cc1db2ae232c092e09750b9ea5ab54163db279f5bcba2320cd162f770e218df4            37836 main/binary-amd64/Packages
+ 2ef16cfe9503230bfdd2ef2c4c8ac05c8252df65387237c90fa08b0946864e80a248f02fc2a58472b89613e7a2b28a8eeb98a84d8155048b4ed830d261fa7696            10201 main/binary-amd64/Packages.gz
+ cf2e7ca289842d2004a98476ce83df782b799782006a31a38b3c8c5f0b95567552e9bfe4ff6edf41776e69b5d6324224128f8003df9a09e0f2586a3cd2be68b4             9180 main/binary-amd64/Packages.xz
