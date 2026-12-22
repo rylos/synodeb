@@ -659,6 +659,25 @@ try:
     dmn.dimmer_step(tm(2026, 11, 9, 9))          # normal
     check("dimmer writes", writes, [(1, 0x2E, 0, 0x7D), (1, 0x2E, 0, 0x49), (1, 0x2E, 0, 0x2E)])
     check("dimmer state", (dmn.state["led_level_now"], dmn.state["led_mode_now"]), (3, "normal"))
+
+    # DS1522+: nothing at 0x2E, the dimmer at 0x2F takes the bare value
+    def no_2e(bus, addr, reg, value):
+        if addr == 0x2E:
+            raise OSError(6, "No such device or address")
+        writes.append((bus, addr, reg, value))
+    writes.clear()
+    m.i2c_write_byte = no_2e
+    dmn.dimmer = m.MODEL_LED_DIMMER["DS1522+"]
+    dmn.state = {"led_level_now": None, "led_mode_now": None}
+    dmn.dimmer_step(tm(2026, 11, 9, 9))
+    check("ds1522 dimmer at 0x2F", (writes, dmn.state["led_level_now"]), ([(1, 0x2F, None, 0x30)], 3))
+    dmn.dimmer = dim
+    dmn.state = {"led_level_now": None, "led_mode_now": None}
+    try:
+        dmn.dimmer_step(tm(2026, 11, 9, 9))
+        check("no fallback on other models", "written", "OSError")
+    except OSError:
+        check("no fallback on other models", len(writes), 1)
 finally:
     m.i2c_bus_of, m.i2c_write_byte = real_bus, real_write
 

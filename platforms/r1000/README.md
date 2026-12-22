@@ -38,8 +38,9 @@ on the DS923+.
 - **Fans**: DUAL_MODE_HIGH/LOW with a 50 % floor; disk curves as on the DS923+, M.2 60/70/99 %
   from 46/55/64 °C, CPU 60/70/80/99 % from 65/70/75/80 °C (high) or 70/75/80/85 °C (low),
   shutdown at 95 °C.
-- **Front LED brightness**: 0x7D, 0x4C, 0x41, 0x30 at 0x2E (register 0) on the ATmega1608 bus;
-  DSM also writes the same values to 0x2F, which synohwd does not.
+- **Front LED brightness**: 0x7D, 0x4C, 0x41, 0x30 at 0x2E (register 0) or, on units
+  where nothing answers there, at 0x2F (no register), on the ATmega1608 bus; synohwd tries
+  them in that order, as DSM does (0x2F not yet checked on a unit).
 - **Boot flash**, **microcontroller**, **console**, **RTC**, **USB VBUS**: as on the DS923+.
 
 Kernel: table `ds1522plus` in `synology_nas.c` (the `ds923plus` one with bay 5, the spin-up

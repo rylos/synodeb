@@ -291,9 +291,10 @@ MODEL_LED_DIMMER = {
     "DS920+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x49, 0x3D, 0x2E), "default": 3},
     # DS1522+: its led_brightness.xml (DSM 7.4.1, bus 1 = the ATmega1608 bus as on the DS923+).
-    # DSM also writes the same values to 0x2F (plain byte write), not done here
+    # Units have the dimmer either at 0x2E or, without a register, at 0x2F: DSM uses the first
+    # one that answers ("alt_addr")
     "DS1522+": {"bus_of": "atmega1608", "addr": 0x2E, "reg": 0x00,
-                "levels": (0x7D, 0x4C, 0x41, 0x30), "default": 3},
+                "alt_addr": 0x2F, "levels": (0x7D, 0x4C, 0x41, 0x30), "default": 3},
     "DS918+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
     # DS1019+: its led_brightness.xml (DSM 7.4.1), the same as the DS918+ one
@@ -525,19 +526,23 @@ class _SmbusArgs(ctypes.Structure):
                 ("size", ctypes.c_uint32), ("data", ctypes.POINTER(_SmbusData))]
 
 
-I2C_SLAVE, I2C_SMBUS, SMBUS_WRITE, SMBUS_BYTE_DATA = 0x0703, 0x0720, 0, 2
+I2C_SLAVE, I2C_SMBUS, SMBUS_WRITE, SMBUS_BYTE, SMBUS_BYTE_DATA = 0x0703, 0x0720, 0, 1, 2
 
 
 def i2c_write_byte(bus, addr, reg, value):
-    """SMBus write byte data through /dev/i2c-<bus> (loads i2c-dev if needed)."""
+    """SMBus write byte data, or send byte if reg is None, through /dev/i2c-<bus> (loads
+    i2c-dev if needed)."""
     dev = f"/dev/i2c-{bus}"
     if not os.path.exists(dev):
         run_quiet(["modprobe", "i2c-dev"])
     fd = os.open(dev, os.O_RDWR)
     try:
         fcntl.ioctl(fd, I2C_SLAVE, addr)
-        data = _SmbusData(byte=value)
-        fcntl.ioctl(fd, I2C_SMBUS, _SmbusArgs(SMBUS_WRITE, reg, SMBUS_BYTE_DATA, ctypes.pointer(data)))
+        if reg is None:
+            args = _SmbusArgs(SMBUS_WRITE, value, SMBUS_BYTE, None)
+        else:
+            args = _SmbusArgs(SMBUS_WRITE, reg, SMBUS_BYTE_DATA, ctypes.pointer(_SmbusData(byte=value)))
+        fcntl.ioctl(fd, I2C_SMBUS, args)
     finally:
         os.close(fd)
 
@@ -1207,7 +1212,13 @@ class Daemon:
         bus = i2c_bus_of(self.dimmer["bus_of"])
         if bus is None:
             raise OSError(f"no I2C bus with {self.dimmer['bus_of']}")
-        i2c_write_byte(bus, self.dimmer["addr"], self.dimmer["reg"], self.dimmer["levels"][level])
+        value = self.dimmer["levels"][level]
+        try:
+            i2c_write_byte(bus, self.dimmer["addr"], self.dimmer["reg"], value)
+        except OSError:
+            if "alt_addr" not in self.dimmer:
+                raise
+            i2c_write_byte(bus, self.dimmer["alt_addr"], None, value)
         log.info("front-panel LEDs: level %d (%s)", level, LED_MODES[code])
         self.state["led_level_now"], self.state["led_mode_now"] = level, LED_MODES[code]
 
