@@ -1,6 +1,6 @@
 {
  "format": 1,
- "generated": "2026-12-20T23:34:37Z",
+ "generated": "2026-12-22T07:03:44Z",
  "series": {
   "longterm": {
    "branch": "6.18",
@@ -18,7 +18,7 @@
    "upstream": "7.3.10",
    "package": "linux-image-7.3.10-27-synodeb",
    "version": "7.3.10-27",
-   "published": "2026-12-20T23:34:37Z",
+   "published": "2026-12-21T00:05:57Z",
    "available": true,
    "changelog": "https://cdn.kernel.org/pub/linux/kernel/v7.x/ChangeLog-7.3.10",
    "previous": "7.3.10-26-synodeb",
