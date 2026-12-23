@@ -1,6 +1,6 @@
 {
  "format": 1,
- "generated": "2026-12-22T07:03:44Z",
+ "generated": "2026-12-23T15:24:35Z",
  "series": {
   "longterm": {
    "branch": "6.18",
@@ -13,12 +13,27 @@
  },
  "kernels": [
   {
+   "release": "6.18.71-28-synodeb",
+   "series": "longterm",
+   "upstream": "6.18.71",
+   "package": "linux-image-6.18.71-28-synodeb",
+   "version": "6.18.71-28",
+   "published": "2026-12-23T15:24:35Z",
+   "available": true,
+   "changelog": "https://cdn.kernel.org/pub/linux/kernel/v6.x/ChangeLog-6.18.71",
+   "previous": "6.18.71-27-synodeb",
+   "changes": [
+    "DS920+: board revision r1 (LAN order, bays 1-2 on other SATA controllers); synodeb 4.24"
+   ],
+   "cves": []
+  },
+  {
    "release": "6.18.71-27-synodeb",
    "series": "longterm",
    "upstream": "6.18.71",
    "package": "linux-image-6.18.71-27-synodeb",
    "version": "6.18.71-27",
-   "published": "2026-12-22T07:03:44Z",
+   "published": "2026-12-23T13:08:41Z",
    "available": true,
    "changelog": "https://cdn.kernel.org/pub/linux/kernel/v6.x/ChangeLog-6.18.71",
    "previous": "6.18.70-26-synodeb",
@@ -63,7 +78,7 @@
    "package": "linux-image-6.18.70-26-synodeb",
    "version": "6.18.70-26",
    "published": "2026-12-20T23:34:37Z",
-   "available": true,
+   "available": false,
    "changelog": "https://cdn.kernel.org/pub/linux/kernel/v6.x/ChangeLog-6.18.70",
    "previous": "6.18.69-25-synodeb",
    "changes": [
