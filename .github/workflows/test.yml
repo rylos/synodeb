@@ -41,6 +41,7 @@ jobs:
               model_profile DS1522+ && [ "$TIER" = wip ] && [ "$PLATFORM" = r1000 ]
               model_profile DS918+ && [ "$TIER" = wip ] && [ "$PLATFORM" = apollolake ] && [ "$LOADER" = grub2 ]
               model_profile DS1019+ && [ "$TIER" = wip ] && [ "$PLATFORM" = apollolake ] && [ "$BAYS" = 5 ]
+              model_profile DS720+ && [ "$TIER" = wip ] && [ "$PLATFORM" = geminilake ] && [ "$BAYS" = 2 ]
               model_profile DS415+ && [ "$TIER" = wip ] && [ "$LOADER" = grub-legacy ] && [ "$P2FS" = vfat ] && [ -z "$FAT_ID" ]
               ! model_profile DS218+'
           # /usr/lib/synodeb/board: by DMI name, DMI placeholder + PCI devices, PCI devices alone

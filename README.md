@@ -38,6 +38,7 @@ This project is not affiliated with, endorsed or supported by Synology Inc. "Syn
 | DS918+ | Intel Celeron J3455 | work in progress |
 | DS1019+ | Intel Celeron J3455 | work in progress |
 | DS220+ | Intel Celeron J4025 | work in progress |
+| DS720+ | Intel Celeron J4125 | work in progress |
 | DS415+ | Intel Atom C2538 | work in progress |
 
 More models are planned in [#7](https://github.com/rylos/synodeb/discussions/7): if you own one

@@ -574,6 +574,13 @@ with tempfile.TemporaryDirectory() as d:
 check("fan tables DS923+", m.model_fan_tables("DS923+") is m.MODEL_FAN_TABLES.get("DS923+", m.model_fan_tables("x")), True)
 check("fan tables DS920+ low disk", m.model_fan_tables("DS920+")["low"]["disk"][0], (0, 20))
 check("fan tables DS1522+ high cpu shutdown", m.model_fan_tables("DS1522+")["high"]["cpu_shutdown"], 95)
+check("hw_model DS720+ r1", m.hw_model("DS720+", "r1"), "DS720+ r1")
+check("hw_model DS720+", m.hw_model("DS720+", ""), "DS720+")
+check("hw_model other model", m.hw_model("DS220+", "r1"), "DS220+")
+check("ds720 r1 bays", m.model_bays("DS720+ r1"), {1: ("00:12.0", 0), 2: ("00:12.0", 1)})
+check("m2 DS720+ ports", (m.MODEL_M2["DS720+"], m.MODEL_M2["DS720+ r1"]),
+      ({1: "00:14.1", 2: "00:13.2"}, {1: "00:14.0", 2: "00:14.1"}))
+check("ds720 one fan", m.MODEL_FANS["DS720+"], 1)
 check("m2 DS1522+ ports", m.MODEL_M2["DS1522+"], {1: "00:01.2", 2: "00:01.3"})
 check("ds1522 dimmer levels", m.MODEL_LED_DIMMER["DS1522+"]["levels"], (0x7D, 0x4C, 0x41, 0x30))
 for name, tables in [("DS923+", m.model_fan_tables("DS923+"))] + list(m.MODEL_FAN_TABLES.items()):

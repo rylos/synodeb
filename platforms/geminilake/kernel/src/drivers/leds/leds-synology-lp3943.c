@@ -36,7 +36,7 @@
 
 static unsigned int bays;
 module_param(bays, uint, 0444);
-MODULE_PARM_DESC(bays, "Number of bays (two LEDs each, at most 8; default: 2 on the DS220+, 5 on the DS1019+, else 4)");
+MODULE_PARM_DESC(bays, "Number of bays (two LEDs each, at most 8; default: 2 on the DS220+ and DS720+, 5 on the DS1019+, else 4)");
 
 struct lp3943_led {
 	struct led_classdev cdev;
@@ -97,10 +97,11 @@ static int lp3943_probe(struct i2c_client *client)
 	struct device *dev = &client->dev;
 	struct lp3943 *chip;
 	/*
-	 * DS220+: two bays (model.dtb syno_led0-3); its outputs 4-7 are left alone.
+	 * DS220+, DS720+: two bays (model.dtb syno_led0-3); the outputs 4-7 are left alone.
 	 * DS1019+: five bays (outputs 0-9, as DSM maps them)
 	 */
-	unsigned int nbays = bays ?: dmi_match(DMI_PRODUCT_NAME, "DS220+") ? 2 :
+	unsigned int nbays = bays ?: dmi_match(DMI_PRODUCT_NAME, "DS220+") ||
+				     dmi_match(DMI_PRODUCT_NAME, "DS720+") ? 2 :
 				     dmi_match(DMI_PRODUCT_NAME, "DS1019+") ? 5 : 4;
 	unsigned int i, n = min(nbays, LP3943_OUTPUTS / 2) * 2;
 	int ret;

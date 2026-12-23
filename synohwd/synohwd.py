@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""synohwd — Synology NAS hardware daemon for Debian (DS920+, DS923+, DS423+; DS1522+, DS415+, DS918+, DS1019+, DS220+ wip).
+"""synohwd — Synology NAS hardware daemon for Debian (DS920+, DS923+, DS423+; DS1522+, DS415+, DS918+, DS1019+, DS220+, DS720+ wip).
 
 Takes over the hardware management DSM does, using the front-panel microcontroller
 (uP: on the DS923+ the AMD UART at MMIO 0xFEDCA000, AMDI0020:01; on the DS920+ LPSS
@@ -166,6 +166,21 @@ MODEL_FAN_TABLES = {
             "nic": FAN_TABLES["low"]["nic"], "nic_shutdown": FAN_TABLES["low"]["nic_shutdown"],
         },
     },
+    # DS720+ (scemd.xml of DSM 7.4.1): DUAL_MODE_HIGH/LOW, 10 Hz; no NIC sensor
+    "DS720+": {
+        "high": {
+            "disk": [(0, 20), (41, 30), (46, 50), (50, 60), (53, 99)], "disk_shutdown": 61,
+            "nvme": [(0, 20), (52, 50), (60, 99)], "nvme_shutdown": 70,
+            "cpu": [(0, 20), (65, 50), (70, 99)], "cpu_shutdown": 90,
+            "nic": FAN_TABLES["high"]["nic"], "nic_shutdown": FAN_TABLES["high"]["nic_shutdown"],
+        },
+        "low": {
+            "disk": [(0, 20), (46, 30), (52, 50), (55, 60), (58, 99)], "disk_shutdown": 61,
+            "nvme": [(0, 20), (56, 50), (65, 99)], "nvme_shutdown": 70,
+            "cpu": [(0, 20), (70, 50), (75, 99)], "cpu_shutdown": 90,
+            "nic": FAN_TABLES["low"]["nic"], "nic_shutdown": FAN_TABLES["low"]["nic_shutdown"],
+        },
+    },
     # DS918+ (scemd.xml of DSM 7.3.2): DUAL_MODE_HIGH/LOW, 90 Hz; no NIC sensor
     "DS918+": {
         "high": {
@@ -254,13 +269,16 @@ MODEL_BAYS = {
     "DS423+": {1: ("00:13.0", 0), 2: ("00:13.0", 1), 3: ("00:12.0", 0), 4: ("00:12.0", 1)},
     # both bays on the SoC SATA 00:12.0, bay 1 on port 1 and bay 2 on port 0 (model.dtb ata_port)
     "DS220+": {1: ("00:12.0", 1), 2: ("00:12.0", 0)},
+    # both bays on the SoC SATA, in order (model.dtb; checked on revision r1, #27)
+    "DS720+": {1: ("00:12.0", 0), 2: ("00:12.0", 1)},
+    "DS720+ r1": {1: ("00:12.0", 0), 2: ("00:12.0", 1)},
     # bays 1-2 on the SoC SATA 00:18.0 (6 Gbps), bays 3-4 on ports 0, 1 of 00:17.0 (3 Gbps);
     # measured under DSM (#16). The SiI3132 behind 00:01.0 is not a bay
     "DS415+": {1: ("00:18.0", 0), 2: ("00:18.0", 1), 3: ("00:17.0", 0), 4: ("00:17.0", 1)},
 }
 # Fans with a tachometer, per model (the kernel publishes fan1 [and fan2]). Models not listed: 2.
-# DS220+: one fan; a second one read as missing would count as a fan failure every cycle.
-MODEL_FANS = {"DS220+": 1}
+# DS220+, DS720+: one fan; a second one read as missing would count as a fan failure every cycle.
+MODEL_FANS = {"DS220+": 1, "DS720+": 1}
 # M.2 slot -> PCIe root port of its NVMe controller, per model (model.dtb power_limit order,
 # as /usr/lib/synodeb/nvme-power-limit). The nvmeX names do not follow the slots (they can
 # swap between boots). Models not listed get no slot map: better none than a wrong one.
@@ -269,6 +287,10 @@ MODEL_M2 = {
     # model.dtb nvme_slot@1/2 (DSM 7.4.1)
     "DS1522+": {1: "00:01.2", 2: "00:01.3"},
     "DS920+": {1: "00:14.1", 2: "00:14.0"},
+    "DS920+ r1": {1: "00:14.1", 2: "00:14.0"},
+    # model.dtb and model_r1.dtb nvme_slot@1/2 (DSM 7.4.1)
+    "DS720+": {1: "00:14.1", 2: "00:13.2"},
+    "DS720+ r1": {1: "00:14.0", 2: "00:14.1"},
     "DS423+": {1: "00:13.3", 2: "00:14.0"},
     # the DS918+ entry of DSM's NVMe table in scemd (DSM 7.3.2), measured with both slots filled (#15)
     "DS918+": {1: "00:13.1", 2: "00:13.2"},
@@ -280,6 +302,7 @@ MODEL_M2 = {
 # whose alarm wakes the board through ACPI.
 MODEL_WAKE_RTC = {"DS415+": "rtc_cmos"}
 DMI_PRODUCT = "/sys/class/dmi/id/product_name"
+DMI_VERSION = "/sys/class/dmi/id/product_version"
 BOARD = "/usr/lib/synodeb/board"
 # Front-panel LED dimmer, per model, from DSM's led_brightness.xml: its I2C bus (by the name
 # of a client of that bus, or by the start of the adapter name, in /sys/bus/i2c/devices), the
@@ -303,6 +326,9 @@ MODEL_LED_DIMMER = {
     # DS1019+: its led_brightness.xml (DSM 7.4.1), the same as the DS918+ one
     "DS1019+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                 "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
+    # DS720+: its led_brightness.xml (DSM 7.4.1, bus 1), the DS918+ values
+    "DS720+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
+               "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
     # DS220+: its led_brightness.xml (DSM 7.3.2, bus 1 = SMBus I801 there), the DS918+ values
     "DS220+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
@@ -388,6 +414,16 @@ def ds920_board(devices="/sys/bus/pci/devices"):
     return "DS920+"
 
 
+def hw_model(product, version):
+    """Key of MODEL_BAYS and MODEL_M2: the product with its board revision where it matters.
+    The DS720+ firmware gives the revision as the DMI product version, as DSM reads it."""
+    if product == "DS920+":
+        return ds920_board()
+    if product == "DS720+" and version == "r1":
+        return "DS720+ r1"
+    return product
+
+
 def model_bays(product):
     """Bay map of a model; any other product gets the DS923+ one."""
     return MODEL_BAYS.get(product, MODEL_BAYS["DS923+"])
@@ -440,7 +476,8 @@ def model_name(product, board=BOARD):
 
 
 PRODUCT = model_name(read(DMI_PRODUCT, ""))
-BAYS = model_bays(ds920_board() if PRODUCT == "DS920+" else PRODUCT)
+HW_MODEL = hw_model(PRODUCT, read(DMI_VERSION, ""))
+BAYS = model_bays(HW_MODEL)
 FAN_TABLES = model_fan_tables(PRODUCT)
 
 
@@ -1131,7 +1168,7 @@ class Daemon:
                        "device": self.bays.get(n)}
         data = {"model": PRODUCT, "time": time.strftime("%F %T"), "epoch": int(time.time()),
                 "period": self.conf["fan_period"], "sensors": s, "bays": bays,
-                "m2": m2_slots(PRODUCT), **self.state}
+                "m2": m2_slots(HW_MODEL), **self.state}
         tmp = STATUS + ".tmp"
         with open(tmp, "w") as f:
             json.dump(data, f, indent=1)

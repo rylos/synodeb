@@ -326,6 +326,40 @@ static struct gpiod_lookup_table ds415plus_gpios = {
 };
 
 /*
+ * DS720+ (model.dtb and model_r1.dtb of DSM 7.4.1): the two board revisions have other bay
+ * pins and another fan tachometer. Revision r1 (#27) has the ones of bays 3-4 of the DS920+.
+ */
+static struct gpiod_lookup_table ds720_gpios = {
+	.dev_id = DRV_NAME,
+	.table = {
+		GPIO_LOOKUP_IDX(GLK_GPIO, 29, "usb-vbus", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 30, "usb-vbus", 1, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 23, "power", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 31, "power", 1, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 38, "present", 0, GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 41, "present", 1, GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 39, "fan-tach", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 17, "disk-led-ctrl", 0, GPIO_ACTIVE_HIGH),
+		{ }
+	},
+};
+
+static struct gpiod_lookup_table ds720_r1_gpios = {
+	.dev_id = DRV_NAME,
+	.table = {
+		GPIO_LOOKUP_IDX(GLK_GPIO, 29, "usb-vbus", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 30, "usb-vbus", 1, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 22, "power", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 23, "power", 1, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 37, "present", 0, GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 38, "present", 1, GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 40, "fan-tach", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(GLK_GPIO, 17, "disk-led-ctrl", 0, GPIO_ACTIVE_HIGH),
+		{ }
+	},
+};
+
+/*
  * DS918+ (synobios and kernel command line of DSM 7.3.2): DSM's pins 18, 179, 176, 175
  * (presence, active low) and 21, 20, 19, 9 (power, active high) are bays 1-4; fan_fail
  * 17/16 are pulse tachometers as on the DS920+ (DSM reads them the same way); USB VBUS
@@ -408,7 +442,8 @@ struct syno_model {
 	 * the macs= list (DSM's eth0, eth1, ...): PCI device names, or those of
 	 * the bridges they sit right behind, or "<root port>/<slot>.<function>"
 	 * for a NIC behind a PCIe switch (the root port above the switch and
-	 * the switch port above the NIC).
+	 * the switch port above the NIC), or "#n" for the n-th Ethernet
+	 * controller in PCI order (from 0; only without expansion slots).
 	 */
 	const char * const *nics;
 	/* nics of another board revision, used when a device in nics is not a NIC */
@@ -479,6 +514,36 @@ static const struct syno_model ds423plus = {
 	.rtc_acpi_hid = "RTC35390",
 	.up = UP_LPSS,
 	.nics = ds423_nics,
+};
+
+/*
+ * DSM: eth0 (LAN 1) is the second NIC in PCI order, eth1 (LAN 2) the first (04:00.0 and
+ * 03:00.0 on revision r1, #27).
+ */
+static const char * const ds720_nics[] = { "#1", "#0", NULL };
+
+static const struct syno_model ds720plus = {
+	.name = "DS720+",
+	.bays = 2,
+	.spinup_groups = "1,1",
+	.spinup_delay = 11,
+	.gpios = &ds720_gpios,
+	.gpio_chip = GLK_GPIO,
+	.rtc_acpi_hid = "RTC35390",
+	.up = UP_LPSS,
+	.nics = ds720_nics,
+};
+
+static const struct syno_model ds720plus_r1 = {
+	.name = "DS720+",
+	.bays = 2,
+	.spinup_groups = "1,1",
+	.spinup_delay = 11,
+	.gpios = &ds720_r1_gpios,
+	.gpio_chip = GLK_GPIO,
+	.rtc_acpi_hid = "RTC35390",
+	.up = UP_LPSS,
+	.nics = ds720_nics,
 };
 
 /* DSM 7.3.2: eth0 (LAN 1) is 01:00.0, eth1 (LAN 2) is 02:00.0 */
@@ -1312,6 +1377,23 @@ static int __init syno_macs_setup(char *str)
 }
 __setup("macs=", syno_macs_setup);
 
+/* How many Ethernet controllers come before pdev in PCI order? */
+static unsigned int syno_nic_rank(struct pci_dev *pdev)
+{
+	struct pci_dev *d = NULL;
+	unsigned int n = 0;
+
+	for_each_pci_dev(d) {
+		if (d == pdev) {
+			pci_dev_put(d);
+			break;
+		}
+		if (d->class >> 8 == PCI_CLASS_NETWORK_ETHERNET)
+			n++;
+	}
+	return n;
+}
+
 /* Is pdev the NIC that the nics[] entry nic names? */
 static bool syno_nic_match(struct pci_dev *pdev, const char *nic)
 {
@@ -1319,6 +1401,8 @@ static bool syno_nic_match(struct pci_dev *pdev, const char *nic)
 	const char *slash = strchr(nic, '/');
 	char port[8];
 
+	if (nic[0] == '#')
+		return syno_nic_rank(pdev) == nic[1] - '0';
 	if (!slash)
 		return !strcmp(pci_name(pdev), nic) ||
 		       (bridge && !strcmp(pci_name(bridge), nic));
@@ -1643,6 +1727,22 @@ static const struct dmi_system_id syno_dmi[] = {
 			DMI_EXACT_MATCH(DMI_PRODUCT_NAME, "DS423+"),
 		},
 		.driver_data = (void *)&ds423plus,
+	},
+	{
+		/* BIOS M.604.00; the firmware gives the board revision as the product version */
+		.matches = {
+			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Synology"),
+			DMI_EXACT_MATCH(DMI_PRODUCT_NAME, "DS720+"),
+			DMI_EXACT_MATCH(DMI_PRODUCT_VERSION, "r1"),
+		},
+		.driver_data = (void *)&ds720plus_r1,
+	},
+	{
+		.matches = {
+			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Synology"),
+			DMI_EXACT_MATCH(DMI_PRODUCT_NAME, "DS720+"),
+		},
+		.driver_data = (void *)&ds720plus,
 	},
 	{
 		/* BIOS M.312.00: vendor "Synology", as on the DS920+ */

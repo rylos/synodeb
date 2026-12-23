@@ -1,7 +1,7 @@
 # Platform geminilake (Intel Celeron J4025/J4125, Gemini Lake)
 
-Models: DS920+ (supported), DS423+ (community), DS220+ (wip). Board files:
-`boards/ds920plus.conf`, `boards/ds423plus.conf`, `boards/ds220plus.conf`.
+Models: DS920+ (supported), DS423+ (community), DS220+, DS720+ (wip). Board files:
+`boards/ds920plus.conf`, `boards/ds423plus.conf`, `boards/ds220plus.conf`, `boards/ds720plus.conf`.
 
 DS220+ (read under DSM 7.3.2, BIOS Insyde M.312.00, DMI "Synology" / "DS220+"): two bays,
 Celeron J4025. model.dtb: bay power 20/21, presence 35/36 (the first two DS920+ bays), USB VBUS
@@ -15,6 +15,24 @@ is measured too: bay 1 (left) = ata2 (port 1), bay 2 = ata1 (port 0). Console on
 = ttyS1 under Debian (console=ttyS1; console=uart8250,mmio32,0xa1217000 hangs the boot, see the
 board file). No M.2. Fan curves from its scemd.xml, LED dimmer values from its led_brightness.xml (those of the
 DS918+). Driver table `ds220plus`; leds-synology-lp3943 registers two bays there.
+
+DS720+ (from DSM 7.4.1 for this model and the reports in #27; not yet booted with synodeb): two
+bays on the SoC AHCI 00:12.0 (bay 1 = port 0, bay 2 = port 1, checked on a unit), Celeron J4125,
+spin-up groups <1 1>, delay 11, one fan, USB VBUS 29/30, disk LED enable 17, LP3943 outputs 0-3;
+the UARTs, RTC35390 and DOM of the DS920+. There are two board revisions, which the firmware
+gives as DMI product version (`r1` on the second one, the unit of #27, BIOS M.604.00):
+
+| | first revision | r1 |
+|---|---|---|
+| bay power, bays 1/2 | GPIO 23, 31 | 22, 23 |
+| bay presence, bays 1/2 (active low) | 38, 41 | 37, 38 |
+| fan tachometer | 39 | 40 |
+| eSATA | behind 00:13.0, port 0 | behind 00:13.1, port 1 (88SE9170) |
+| M.2 slot 1 (11.55 W) / slot 2 (5.775 W) | 00:14.1 / 00:13.2 | 00:14.0 / 00:14.1 |
+
+LAN 1 is the second NIC in PCI order (04:00.0 on r1, measured), LAN 2 the first (03:00.0). Fan
+curves from its scemd.xml, LED dimmer values from its led_brightness.xml. Driver tables
+`ds720plus` and `ds720plus_r1`. The first revision has not been seen on a unit.
 
 DS423+ (measured under DSM 7.4.1, BIOS M.901.00): its model.dtb has the DS920+ pins (bay
 power 20-23, presence 35-38, USB VBUS 29/30), and GPIO 17 and 39/40 are set up the same way
