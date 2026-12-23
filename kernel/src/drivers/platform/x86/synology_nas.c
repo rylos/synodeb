@@ -411,6 +411,8 @@ struct syno_model {
 	 * the switch port above the NIC).
 	 */
 	const char * const *nics;
+	/* nics of another board revision, used when a device in nics is not a NIC */
+	const char * const *nics_alt;
 };
 
 static const struct syno_model ds923plus = {
@@ -443,8 +445,13 @@ static const struct syno_model ds1522plus = {
 	.nics = ds1522_nics,
 };
 
-/* DSM: eth0 (LAN 1) is 03:00.0, eth1 (LAN 2) is 02:00.0 */
+/*
+ * DSM: eth0 (LAN 1) is the second NIC in PCI order, eth1 (LAN 2) the first: 03:00.0 and
+ * 02:00.0, or 04:00.0 and 03:00.0 on revision r1, which has a second SATA controller
+ * (bay 2) at 02:00.0.
+ */
 static const char * const ds920_nics[] = { "0000:03:00.0", "0000:02:00.0", NULL };
+static const char * const ds920_r1_nics[] = { "0000:04:00.0", "0000:03:00.0", NULL };
 
 static const struct syno_model ds920plus = {
 	.name = "DS920+",
@@ -456,6 +463,7 @@ static const struct syno_model ds920plus = {
 	.rtc_acpi_hid = "RTC35390",
 	.up = UP_LPSS,
 	.nics = ds920_nics,
+	.nics_alt = ds920_r1_nics,
 };
 
 /* DSM: eth0 (LAN 1) is 02:00.0, eth1 (LAN 2) is 03:00.0, the reverse of the DS920+ */
@@ -1282,6 +1290,7 @@ static int syno_set_wallclock(const struct timespec64 *now)
 /* ---------------------------------------------------------------- MAC addresses */
 
 #define MAX_NICS	4
+static const char * const *syno_nics;	/* the model's nics or nics_alt */
 static u8 syno_macs[MAX_NICS][ETH_ALEN];
 static unsigned int syno_nmacs;
 
@@ -1323,6 +1332,25 @@ static bool syno_nic_match(struct pci_dev *pdev, const char *nic)
 	return !strcmp(port, slash + 1);
 }
 
+/* Are all of these (PCI device names) Ethernet controllers? */
+static bool __init syno_nics_present(const char * const *nics)
+{
+	unsigned int domain, bus, slot, func;
+	struct pci_dev *pdev;
+	bool nic;
+
+	for (; *nics; nics++) {
+		if (sscanf(*nics, "%x:%x:%x.%x", &domain, &bus, &slot, &func) != 4)
+			return false;
+		pdev = pci_get_domain_bus_and_slot(domain, bus, PCI_DEVFN(slot, func));
+		nic = pdev && pdev->class >> 8 == PCI_CLASS_NETWORK_ETHERNET;
+		pci_dev_put(pdev);
+		if (!nic)
+			return false;
+	}
+	return true;
+}
+
 static int syno_netdev_event(struct notifier_block *nb, unsigned long action, void *ptr)
 {
 	struct net_device *ndev = netdev_notifier_info_to_dev(ptr);
@@ -1333,8 +1361,8 @@ static int syno_netdev_event(struct notifier_block *nb, unsigned long action, vo
 
 	if (action != NETDEV_REGISTER || !parent || !dev_is_pci(parent))
 		return NOTIFY_DONE;
-	for (i = 0; model->nics[i] && i < syno_nmacs; i++) {
-		if (!syno_nic_match(to_pci_dev(parent), model->nics[i]))
+	for (i = 0; syno_nics[i] && i < syno_nmacs; i++) {
+		if (!syno_nic_match(to_pci_dev(parent), syno_nics[i]))
 			continue;
 		memcpy(ss.__data, syno_macs[i], ETH_ALEN);
 		ret = dev_set_mac_address(ndev, &ss, NULL);
@@ -1342,7 +1370,7 @@ static int syno_netdev_event(struct notifier_block *nb, unsigned long action, vo
 			pr_warn(DRV_NAME ": %s: MAC address from macs=: %d\n", ndev->name, ret);
 		else
 			pr_info(DRV_NAME ": %s (%s): MAC address %pM from macs=\n",
-				ndev->name, model->nics[i], syno_macs[i]);
+				ndev->name, syno_nics[i], syno_macs[i]);
 		break;
 	}
 	return NOTIFY_DONE;
@@ -1684,7 +1712,11 @@ static int __init syno_init(void)
 	}
 
 	/* NIC drivers are modules: their devices register long after this */
-	if (model->nics && syno_nmacs) {
+	syno_nics = model->nics;
+	if (model->nics_alt && !syno_nics_present(model->nics) &&
+	    syno_nics_present(model->nics_alt))
+		syno_nics = model->nics_alt;
+	if (syno_nics && syno_nmacs) {
 		ret = register_netdevice_notifier(&syno_netdev_nb);
 		if (ret)
 			pr_warn(DRV_NAME ": netdevice notifier: %d\n", ret);

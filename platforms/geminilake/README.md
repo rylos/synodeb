@@ -30,6 +30,14 @@ SMBus (ACPI LED3943, address 0x60); bay power, bay presence, USB VBUS and fan-fa
 Gemini Lake GPIO community "northwest" (INT3453 UID 1); SATA on a Marvell 88SE9235 (bays 1-2,
 eSATA) and on the SoC AHCI (bays 3-4); M.2 NVMe slots on PCIe root ports 00:14.0 and 00:14.1.
 
+The DS920+ exists in more than one board revision. On r1 (#26, BIOS M.503.00) bay 1 is on port 0
+of an ASMedia ASM1061 behind 00:13.0 and bay 2 on port 0 of a Marvell 88SE9170 behind 00:13.1
+(its port 1 is the eSATA) instead of the 88SE9235, so the PCI bus numbers move by one: the NICs are
+03:00.0 and 04:00.0, the NVMe drives 05:00.0 and 06:00.0. LAN 1 is the second NIC in PCI order on
+both (03:00.0, or 04:00.0 on r1). Pins, M.2 root ports, fans and LEDs are the same. `synology_nas`
+and synohwd tell r1 from the devices themselves: 02:00.0 is a NIC on the first revision and a
+SATA controller on r1.
+
 The NVMe names are not stable: `nvme0n1` and `nvme1n1` can swap from one boot to the next
 (DS920+, both seen). Use the PCI path to tell the slots apart: M.2 slot 1 is behind 00:14.1
 (`/dev/disk/by-path/pci-0000:05:00.0-nvme-1`), slot 2 behind 00:14.0

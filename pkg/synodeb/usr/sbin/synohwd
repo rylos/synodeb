@@ -240,6 +240,9 @@ MODEL_BAYS = {
     # bays 1-2 on Marvell 88SE9235 ports 1, 2 (behind 00:13.0; port 3 is the eSATA),
     # bays 3-4 on the SoC SATA 00:12.0
     "DS920+": {1: ("00:13.0", 1), 2: ("00:13.0", 2), 3: ("00:12.0", 0), 4: ("00:12.0", 1)},
+    # its later board revisions, see ds920_board(). r1: bay 1 on an ASMedia ASM1061, bay 2 on a
+    # Marvell 88SE9170 (port 1 is the eSATA)
+    "DS920+ r1": {1: ("00:13.0", 0), 2: ("00:13.1", 0), 3: ("00:12.0", 0), 4: ("00:12.0", 1)},
     # bays 1-2 on Marvell 88SE9215 ports 0, 1 (behind 00:13.0), bays 3-4 on the SoC SATA
     # 00:12.0 (DSM's sata_remap; bays 1 and 4 checked under DSM, #15)
     "DS918+": {1: ("00:13.0", 0), 2: ("00:13.0", 1), 3: ("00:12.0", 0), 4: ("00:12.0", 1)},
@@ -376,6 +379,15 @@ def read(path, default=None):
         return default
 
 
+def ds920_board(devices="/sys/bus/pci/devices"):
+    """MODEL_BAYS key of this DS920+: revision r1 has a SATA controller behind 00:13.1, where
+    the first one has a NIC."""
+    for f in glob.glob(f"{devices}/0000:00:13.1/0000:*/class"):
+        if (read(f) or "").startswith("0x0106"):
+            return "DS920+ r1"
+    return "DS920+"
+
+
 def model_bays(product):
     """Bay map of a model; any other product gets the DS923+ one."""
     return MODEL_BAYS.get(product, MODEL_BAYS["DS923+"])
@@ -428,7 +440,7 @@ def model_name(product, board=BOARD):
 
 
 PRODUCT = model_name(read(DMI_PRODUCT, ""))
-BAYS = model_bays(PRODUCT)
+BAYS = model_bays(ds920_board() if PRODUCT == "DS920+" else PRODUCT)
 FAN_TABLES = model_fan_tables(PRODUCT)
 
 
