@@ -36,7 +36,9 @@ of an ASMedia ASM1061 behind 00:13.0 and bay 2 on port 0 of a Marvell 88SE9170 b
 03:00.0 and 04:00.0, the NVMe drives 05:00.0 and 06:00.0. LAN 1 is the second NIC in PCI order on
 both (03:00.0, or 04:00.0 on r1). Pins, M.2 root ports, fans and LEDs are the same. `synology_nas`
 and synohwd tell r1 from the devices themselves: 02:00.0 is a NIC on the first revision and a
-SATA controller on r1.
+SATA controller on r1. Checked on an r1 unit with 6.18.71-28 and synodeb 4.24: LAN 1 has DSM's
+first MAC, and synohwd shows the disks and temperatures of all four bays. The installer has not
+been run again on r1 since the fix.
 
 The NVMe names are not stable: `nvme0n1` and `nvme1n1` can swap from one boot to the next
 (DS920+, both seen). Use the PCI path to tell the slots apart: M.2 slot 1 is behind 00:14.1
