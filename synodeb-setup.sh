@@ -97,7 +97,7 @@ model_profile() { # model (from syno_hw_version)
         P2UUID=45e5b07d-4783-4867-a369-f99c0cd1e610
         P1_MIN=16777216 P2_MIN=67108864
         LOADER=grub2 P2FS=ext2
-        CONSOLE=console=tty0
+        CONSOLE='console=tty0 console=ttyS1,115200n8'
         ;;
     DS918+)
         MODEL=DS918+ PLATFORM=apollolake TIER=wip BAYS=4
