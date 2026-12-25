@@ -4,9 +4,15 @@ Models: DS918+ and DS1019+ (wip: `synodeb-setup.sh install --experimental`). Boa
 `boards/ds918plus.conf`, `boards/ds1019plus.conf`. The DS1019+ is a five-bay DS918+: the
 section [DS1019+](#ds1019) lists what differs.
 
-Not yet checked on a unit: everything below comes from DSM 7.3.2 for the DS918+ (its
-`synobios`, kernel command line, `scemd`, `scemd.xml`, `led_brightness.xml` and `synoinfo.conf`)
-and from hardware reports in #15 (DSM 7.3.2 and 7.4.1, BIOS M.034).
+Everything below comes from DSM 7.3.2 for the DS918+ (its `synobios`, kernel command line,
+`scemd`, `scemd.xml`, `led_brightness.xml` and `synoinfo.conf`) and from hardware reports in #15
+(DSM 7.3.2 and 7.4.1, BIOS M.034).
+
+Checked on a DS918+ (#15, BIOS M.034, installed from DSM 7.2.2 with kernel 6.18.71-28 and synodeb
+4.24, four disks and two NVMe drives): installer over SSH, boot from NVMe, the four bays powered one
+at a time and their presence pins read (all four with a disk in), both fan tachometers, disk, CPU
+and M.2 temperatures, the RTC, and DSM's MAC addresses on both LAN ports. Not reported yet:
+power-off and power-on from the button, disk LEDs, which physical bay each number is, hot-plug.
 
 ## Hardware
 
@@ -23,6 +29,8 @@ and from hardware reports in #15 (DSM 7.3.2 and 7.4.1, BIOS M.034).
   `sata_remap=0>2:1>3:2>0:3>1`, bays 1 and 4 checked under DSM (#15).
 - **Fans**: two, duty set on the microcontroller (`V<nn>`, as the other models); DSM's
   `fan_fail` inputs are north GPIO 17 and 16, read as pulse tachometers, as on the DS920+.
+  These two pads cannot be used as interrupts (`pin 17 cannot be used as IRQ`, error -EPERM in
+  the kernel log): the driver polls them instead, 840 and 870 rpm at 20 % on a unit (#15).
   Curves: `scemd.xml` DUAL_MODE_HIGH/LOW (disks, M.2, CPU), in synohwd.
 - **Disk LEDs**: TI LP3943 described in ACPI (LED3943, as on the DS920+), output 2n green and
   2n+1 orange of bay n+1, lit when the output sinks (DSM's driver has no inverted mode for this
