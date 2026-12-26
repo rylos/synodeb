@@ -35,7 +35,10 @@ The short version is in the [README](../README.md#quick-start). This page has th
    choose *Start installer* and follow the Debian installer. The SSH session stays up for the
    whole installation; if it drops, connect again and the installer is where you left it.
 4. **Partition** (see [Choosing the disks](#choosing-the-disks)).
-5. At the end the NAS reboots into Debian. Log in with the user you created:
+5. At the end, during *Finishing the installation*, the progress bar pauses at 15%
+   (*Running preseed...*) for several minutes while the kernel and initramfs are installed
+   and written to the DOM. This is normal; press `Ctrl+A` then `4` in `screen` to watch the
+   live log. When it finishes, the NAS reboots into Debian. Log in with the user you created:
    `ssh <user>@<address>`. With `--network dsm` Debian keeps the address DSM had; with `dhcp`
    it may get a different one from your DHCP server.
 
