@@ -1,14 +1,14 @@
-# First look at new issues and pull requests from people outside the project: Claude reads the
-# issue or the diff together with the repository docs and posts one short comment (what is
-# missing from a hardware report, which doc answers a question, problems in a diff). It never
-# labels, closes, edits or approves anything, and it runs once per issue or pull request.
+# First look at new issues from people outside the project: Claude reads the issue together
+# with the repository docs and posts one short comment (what is missing from a hardware
+# report, which doc answers a question). It never labels, closes, edits or approves anything,
+# and it runs once per issue.
 #
 # Two jobs, so that the model never runs next to a token that can write:
-#   read  - repository and issue/PR read-only; Claude gets only Read, Grep and Glob inside the
+#   read  - repository and issues read-only; Claude gets only Read, Grep and Glob inside the
 #           checkout, with no shell and no network tools; its answer is validated JSON.
 #   post  - no model and no Claude credentials; posts the answer after a few sanity checks.
-# pull_request_target is used so that pull requests from forks get a review too: it checks
-# out the base branch only, and the pull request is read as a diff, never checked out or run.
+# Pull requests are not covered: reviewing those from forks needs pull_request_target, which
+# GitHub blocks by default in public repositories.
 #
 # Needs the repository secret CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`).
 name: first-look
@@ -16,13 +16,11 @@ name: first-look
 on:
   issues:
     types: [opened]
-  pull_request_target:
-    types: [opened, ready_for_review]
 
 permissions: {}
 
 concurrency:
-  group: first-look-${{ github.event.issue.number || github.event.pull_request.number }}
+  group: first-look-${{ github.event.issue.number }}
   cancel-in-progress: false
 
 env:
@@ -32,64 +30,47 @@ env:
 jobs:
   read:
     if: >-
-      github.repository == 'rylos/synodeb' && (
-        (github.event_name == 'issues' &&
-         github.event.issue.user.type != 'Bot' &&
-         !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)) ||
-        (github.event_name == 'pull_request_target' &&
-         !github.event.pull_request.draft &&
-         github.event.pull_request.user.type != 'Bot' &&
-         !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)))
+      github.repository == 'rylos/synodeb' &&
+      github.event.issue.user.type != 'Bot' &&
+      !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
       issues: read
-      pull-requests: read
     outputs:
       answer: ${{ steps.claude.outputs.answer }}
     steps:
-      # The base branch (the default for both events): trusted docs and instructions only.
+      # The default branch: trusted docs and instructions only.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
-      - name: Collect the issue or pull request
+      - name: Collect the issue
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          EVENT: ${{ github.event_name }}
-          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          NUMBER: ${{ github.event.issue.number }}
         run: |
           set -eu
           in=.first-look-input
           mkdir -p "$in/attachments"
           : > "$in/attachments.txt"
-          if [ "$EVENT" = issues ]; then
-            gh issue view "$NUMBER" --repo "$REPO" --json number,title,body,author,createdAt > "$in/item.json"
-            # Text files attached to the issue (hardware reports): at most 4, 2 MB each.
-            jq -r .body "$in/item.json" |
-              grep -oE 'https://github\.com/user-attachments/files/[0-9]+/[A-Za-z0-9._%+-]+' |
-              sort -u | head -n 4 |
-              while read -r url; do
-                name=$(basename "$url")
-                if curl -fsSL --max-time 30 --max-filesize 2000000 -o "$in/attachments/$name" "$url" &&
-                   grep -Iq . "$in/attachments/$name"; then
-                  echo "fetched: $name" >> "$in/attachments.txt"
-                else
-                  rm -f "$in/attachments/$name"
-                  echo "not fetched (not text, too large or unavailable): $name" >> "$in/attachments.txt"
-                fi
-              done
-          else
-            gh pr view "$NUMBER" --repo "$REPO" \
-              --json number,title,body,author,baseRefName,additions,deletions,changedFiles,files > "$in/item.json"
-            gh pr diff "$NUMBER" --repo "$REPO" > "$in/diff.patch"
-            if [ "$(wc -c < "$in/diff.patch")" -gt 400000 ]; then
-              head -c 400000 "$in/diff.patch" > "$in/diff.cut" && mv "$in/diff.cut" "$in/diff.patch"
-              touch "$in/diff-truncated"
-            fi
-          fi
+          gh issue view "$NUMBER" --repo "$REPO" --json number,title,body,author,createdAt > "$in/item.json"
+          # Text files attached to the issue (hardware reports): at most 4, 2 MB each.
+          jq -r .body "$in/item.json" |
+            grep -oE 'https://github\.com/user-attachments/files/[0-9]+/[A-Za-z0-9._%+-]+' |
+            sort -u | head -n 4 |
+            while read -r url; do
+              name=$(basename "$url")
+              if curl -fsSL --max-time 30 --max-filesize 2000000 -o "$in/attachments/$name" "$url" &&
+                 grep -Iq . "$in/attachments/$name"; then
+                echo "fetched: $name" >> "$in/attachments.txt"
+              else
+                rm -f "$in/attachments/$name"
+                echo "not fetched (not text, too large or unavailable): $name" >> "$in/attachments.txt"
+              fi
+            done
 
       - name: Install Claude Code
         run: npm install --global --no-fund --no-audit "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
@@ -98,12 +79,11 @@ jobs:
         id: claude
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          PROMPT: ${{ github.event_name == 'issues' && 'issue' || 'pr' }}
         run: |
           set -eu
           schema='{"type":"object","properties":{"post":{"type":"boolean"},"comment":{"type":"string"}},"required":["post","comment"],"additionalProperties":false}'
           # Read, Grep and Glob only, and in dontAsk mode nothing outside the checkout is allowed.
-          claude -p "$(cat ".github/first-look/$PROMPT.md")" \
+          claude -p "$(cat .github/first-look/issue.md)" \
             --model "$CLAUDE_MODEL" \
             --tools Read,Grep,Glob \
             --permission-mode dontAsk \
@@ -124,13 +104,12 @@ jobs:
     timeout-minutes: 5
     permissions:
       issues: write
-      pull-requests: write
     steps:
       - name: Post the comment
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          NUMBER: ${{ github.event.issue.number }}
           ANSWER: ${{ needs.read.outputs.answer }}
         run: |
           set -eu
