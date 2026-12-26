@@ -38,9 +38,10 @@ The short version is in the [README](../README.md#quick-start). This page has th
 5. At the end, during *Finishing the installation*, the progress bar pauses at 15%
    (*Running preseed...*) for several minutes while the kernel and initramfs are installed
    and written to the DOM. This is normal; press `Ctrl+A` then `4` in `screen` to watch the
-   live log. When it finishes, the NAS reboots into Debian. Log in with the user you created:
-   `ssh <user>@<address>`. With `--network dsm` Debian keeps the address DSM had; with `dhcp`
-   it may get a different one from your DHCP server.
+   live log, and `Ctrl+A` then `1` to go back to the installer. When it finishes, the NAS
+   reboots into Debian. Log in with the user you created: `ssh <user>@<address>`. With
+   `--network dsm` Debian keeps the address DSM had; with `dhcp` it may get a different one
+   from your DHCP server.
 
 ## Choosing the disks
 
