@@ -1,6 +1,6 @@
 # Platform avoton (Intel Atom C2000, Avoton)
 
-Models: DS415+ (work in progress: installer reached, bays not yet tested). Board file: `boards/ds415plus.conf`.
+Models: DS415+ (work in progress: installed on a unit, some checks open). Board file: `boards/ds415plus.conf`.
 Hardware report: [#16](https://github.com/rylos/synodeb/issues/16). Each fact is marked as
 measured on a unit (under DSM 7.1.1) or inferred.
 

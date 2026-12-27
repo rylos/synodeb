@@ -40,7 +40,7 @@ on the DS923+.
   shutdown at 95 °C.
 - **Front LED brightness**: 0x7D, 0x4C, 0x41, 0x30 at 0x2E (register 0) or, on units
   where nothing answers there, at 0x2F (no register), on the ATmega1608 bus; synohwd tries
-  them in that order, as DSM does (0x2F not yet checked on a unit).
+  them in that order, as DSM does (0x2F checked on a unit, #11).
 - **Boot flash**, **microcontroller**, **console**, **RTC**, **USB VBUS**: as on the DS923+.
 
 Kernel: table `ds1522plus` in `synology_nas.c` (the `ds923plus` one with bay 5, the spin-up
