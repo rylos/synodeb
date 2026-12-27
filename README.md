@@ -113,7 +113,8 @@ and troubleshooting: [docs/install.md](docs/install.md).
 
 - No root on an encrypted volume (it cannot be unlocked without a console); encrypt data
   volumes instead.
-- ZFS only with the longterm kernel.
+- ZFS only with the longterm kernel; if its modules are refused, see
+  [Headers and modules](docs/kernel.md#headers-and-modules).
 - Expansion units (DX517 and others): experimental driver, not confirmed on these models.
 - The NAS is reached over the network only; the serial console is for debugging.
 
