@@ -118,7 +118,7 @@ FAN_TABLES = {
     },
 }
 
-# DS920+ (scemd.xml of DSM 7.4.1): DUAL_MODE_HIGH/LOW; no NIC sensor, so "nic" is the
+# DS920+ (as DSM does on this model): DUAL_MODE_HIGH/LOW; no NIC sensor, so "nic" is the
 # DS923+ one (it never has a reading there).
 MODEL_FAN_TABLES = {
     "DS920+": {
@@ -135,7 +135,7 @@ MODEL_FAN_TABLES = {
             "nic": FAN_TABLES["low"]["nic"], "nic_shutdown": FAN_TABLES["low"]["nic_shutdown"],
         },
     },
-    # DS423+ (scemd.xml of DSM 7.4.1): DUAL_MODE_HIGH/LOW; no NIC sensor
+    # DS423+ (as DSM does on this model): DUAL_MODE_HIGH/LOW; no NIC sensor
     "DS423+": {
         "high": {
             "disk": [(0, 20), (41, 30), (46, 50), (50, 70), (53, 99)], "disk_shutdown": 61,
@@ -150,7 +150,7 @@ MODEL_FAN_TABLES = {
             "nic": FAN_TABLES["low"]["nic"], "nic_shutdown": FAN_TABLES["low"]["nic_shutdown"],
         },
     },
-    # DS220+ (scemd.xml of DSM 7.3.2): DUAL_MODE_HIGH/LOW, 10 Hz; no M.2 and no NIC sensor,
+    # DS220+ (as DSM does on this model): DUAL_MODE_HIGH/LOW, 10 Hz; no M.2 and no NIC sensor,
     # so "nvme" and "nic" are the DS923+ ones (they never have a reading there)
     "DS220+": {
         "high": {
@@ -166,7 +166,7 @@ MODEL_FAN_TABLES = {
             "nic": FAN_TABLES["low"]["nic"], "nic_shutdown": FAN_TABLES["low"]["nic_shutdown"],
         },
     },
-    # DS918+ (scemd.xml of DSM 7.3.2): DUAL_MODE_HIGH/LOW, 90 Hz; no NIC sensor
+    # DS918+ (as DSM does on this model): DUAL_MODE_HIGH/LOW, 90 Hz; no NIC sensor
     "DS918+": {
         "high": {
             "disk": [(0, 20), (41, 30), (46, 50), (50, 70), (53, 99)], "disk_shutdown": 61,
@@ -181,7 +181,7 @@ MODEL_FAN_TABLES = {
             "nic": FAN_TABLES["low"]["nic"], "nic_shutdown": FAN_TABLES["low"]["nic_shutdown"],
         },
     },
-    # DS1522+ (scemd.xml of DSM 7.4.1): DUAL_MODE_HIGH/LOW, 40 Hz, 50 % floor like the DS923+
+    # DS1522+ (as DSM does on this model): DUAL_MODE_HIGH/LOW, 40 Hz, 50 % floor like the DS923+
     "DS1522+": {
         "high": {
             "disk": [(0, 50), (41, 60), (46, 70), (50, 80), (53, 99)], "disk_shutdown": 61,
@@ -196,7 +196,7 @@ MODEL_FAN_TABLES = {
             "nic": [(0, 50), (75, 70), (85, 99)], "nic_shutdown": 100,
         },
     },
-    # DS1019+ (scemd.xml of DSM 7.4.1): the DS918+ curves, except M.2 50 % from 54 °C in
+    # DS1019+ (as DSM does on this model): the DS918+ curves, except M.2 50 % from 54 °C in
     # DUAL_MODE_HIGH and CPU 50 % from 70 °C, 99 % from 75 °C in DUAL_MODE_LOW; no NIC sensor
     "DS1019+": {
         "high": {
@@ -212,7 +212,7 @@ MODEL_FAN_TABLES = {
             "nic": FAN_TABLES["low"]["nic"], "nic_shutdown": FAN_TABLES["low"]["nic_shutdown"],
         },
     },
-    # DS415+ (DSM 7.1.1 scemd.xml): DUAL_MODE_HIGH/LOW, 40 Hz; no M.2 and no NIC sensor, so
+    # DS415+ (as DSM does on this model): DUAL_MODE_HIGH/LOW, 40 Hz; no M.2 and no NIC sensor, so
     # "nvme" and "nic" are the DS923+ ones (they never have a reading there)
     "DS415+": {
         "high": {
@@ -252,7 +252,7 @@ MODEL_BAYS = {
                 4: ("00:12.0", 0), 5: ("00:12.0", 1)},
     # bays 1-2 on the ASMedia ASM1061 ports 0, 1 (behind 00:13.0), bays 3-4 on the SoC SATA
     "DS423+": {1: ("00:13.0", 0), 2: ("00:13.0", 1), 3: ("00:12.0", 0), 4: ("00:12.0", 1)},
-    # both bays on the SoC SATA 00:12.0, bay 1 on port 1 and bay 2 on port 0 (model.dtb ata_port)
+    # both bays on the SoC SATA 00:12.0, bay 1 on port 1 and bay 2 on port 0
     "DS220+": {1: ("00:12.0", 1), 2: ("00:12.0", 0)},
     # bays 1-2 on the SoC SATA 00:18.0 (6 Gbps), bays 3-4 on ports 0, 1 of 00:17.0 (3 Gbps);
     # measured under DSM (#16). The SiI3132 behind 00:01.0 is not a bay
@@ -261,18 +261,18 @@ MODEL_BAYS = {
 # Fans with a tachometer, per model (the kernel publishes fan1 [and fan2]). Models not listed: 2.
 # DS220+: one fan; a second one read as missing would count as a fan failure every cycle.
 MODEL_FANS = {"DS220+": 1}
-# M.2 slot -> PCIe root port of its NVMe controller, per model (model.dtb power_limit order,
+# M.2 slot -> PCIe root port of its NVMe controller, per model (in DSM's order,
 # as /usr/lib/synodeb/nvme-power-limit). The nvmeX names do not follow the slots (they can
 # swap between boots). Models not listed get no slot map: better none than a wrong one.
 MODEL_M2 = {
     "DS923+": {1: "00:01.2", 2: "00:01.3"},
-    # model.dtb nvme_slot@1/2 (DSM 7.4.1)
+    # as DSM does on this model
     "DS1522+": {1: "00:01.2", 2: "00:01.3"},
     "DS920+": {1: "00:14.1", 2: "00:14.0"},
     "DS423+": {1: "00:13.3", 2: "00:14.0"},
-    # the DS918+ entry of DSM's NVMe table in scemd (DSM 7.3.2), measured with both slots filled (#15)
+    # as DSM does on this model, measured with both slots filled (#15)
     "DS918+": {1: "00:13.1", 2: "00:13.2"},
-    # the DS1019+ entry of the same table (DSM 7.4.1), as measured with both slots filled (#24)
+    # as DSM does on this model, measured with both slots filled (#24)
     "DS1019+": {1: "00:14.1", 2: "00:13.2"},
 }
 # The RTC that powers the NAS on (its wakealarm is the scheduled power-on): the S-35390A
@@ -281,29 +281,29 @@ MODEL_M2 = {
 MODEL_WAKE_RTC = {"DS415+": "rtc_cmos"}
 DMI_PRODUCT = "/sys/class/dmi/id/product_name"
 BOARD = "/usr/lib/synodeb/board"
-# Front-panel LED dimmer, per model, from DSM's led_brightness.xml: its I2C bus (by the name
+# Front-panel LED dimmer, per model, as DSM does: its I2C bus (by the name
 # of a client of that bus, or by the start of the adapter name, in /sys/bus/i2c/devices), the
 # address and register, the value for each level (0 = off) and the default level.
 # DS923+: level 0 checked to turn all the LEDs off, level 1 to dim all of them (2026-11-08).
 # DS920+: the same chip and values on the SMBus of the PCH, checked by eye on every level
-# (off, two dimmed levels, full; 2026-11-16). DS918+: its led_brightness.xml (DSM 7.3.2, bus 1,
-# the SMBus of the SoC as on the DS920+), not checked on a unit. Models not listed: no dimming.
+# (off, two dimmed levels, full; 2026-11-16). DS918+: as DSM does on this model (the SMBus
+# of the SoC, as on the DS920+), not checked on a unit. Models not listed: no dimming.
 MODEL_LED_DIMMER = {
     "DS923+": {"bus_of": "atmega1608", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x49, 0x3D, 0x2E), "default": 3},
     "DS920+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x49, 0x3D, 0x2E), "default": 3},
-    # DS1522+: its led_brightness.xml (DSM 7.4.1, bus 1 = the ATmega1608 bus as on the DS923+).
+    # DS1522+: as DSM does on this model (the ATmega1608 bus, as on the DS923+).
     # Units have the dimmer either at 0x2E or, without a register, at 0x2F: DSM uses the first
     # one that answers ("alt_addr")
     "DS1522+": {"bus_of": "atmega1608", "addr": 0x2E, "reg": 0x00,
                 "alt_addr": 0x2F, "levels": (0x7D, 0x4C, 0x41, 0x30), "default": 3},
     "DS918+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
-    # DS1019+: its led_brightness.xml (DSM 7.4.1), the same as the DS918+ one
+    # DS1019+: as DSM does on this model, the same as on the DS918+
     "DS1019+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                 "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
-    # DS220+: its led_brightness.xml (DSM 7.3.2, bus 1 = SMBus I801 there), the DS918+ values
+    # DS220+: as DSM does on this model (SMBus I801), the DS918+ values
     "DS220+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
 }
@@ -767,7 +767,7 @@ def hwmon_temp(d, label=None):
 
 
 def bay_disks():
-    """{bay: ('sdX', N)} following the ATA port topology of model.dtb; N is the libata
+    """{bay: ('sdX', N)} following the ATA port topology of the model; N is the libata
     port number (sysfs .../ataN/, also the name of its LED trigger "ataN")."""
     found = {}
     for blk in glob.glob(f"{SYS_BLOCK}/sd*"):
