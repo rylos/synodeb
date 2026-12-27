@@ -761,6 +761,30 @@ img_p1_off() {
     lba=$(( 0x$d$c$b$a ))
     [ "$lba" = 0 ] || echo $(( lba * 512 ))
 }
+# refuse a DOM image of another model or boot loader. Images of different models can have the
+# same size, partitions and FAT volume id, and the .sha256 next to an image only tells that it
+# is not damaged: the SynoBootLoader.conf inside the image names its model. Only the image is
+# checked, so a damaged partition table or file system on the DOM does not prevent a restore.
+check_image() { # image, byte offset of its partition 1
+    T=$(mktemp -d "${TMPDIR:-/tmp}/synodeb.XXXXXX")
+    traps                       # also inside the subshells of the menu
+    mkdir "$T/m1"
+    mount -t vfat -o "ro,loop,offset=$2" "$1" "$T/m1" ||
+        die "the boot partition in $1 cannot be read: nothing written"
+    c=$T/m1/$CONF_REL
+    [ -f "$c" ] || die "$1 is not a DOM backup (no $CONF_REL in it): nothing written"
+    # every model named in the file, comments excluded: exactly this one
+    m=$(awk '{ sub(/\r$/, "") }
+        !/^[ \t]*#/ { for (i = 1; i <= NF; i++) if (index($i, "syno_hw_version=") == 1) {
+            v = substr($i, 17); if (!(v in seen)) { seen[v] = 1; s = s (n++ ? ", " : "") v } } }
+        END { print s }' "$c")
+    [ "$m" = "$MODEL" ] ||
+        die "$1 is a DOM backup of another model (${m:-no model in it}), this NAS is a $MODEL: nothing written"
+    [ -n "$(cur_default "$c")" ] && [ -n "$(entry "$c" SYNOLOGY_2)" ] ||
+        die "$1: its $CONF_REL is not in the syntax of the $MODEL boot loader ($LOADER): nothing written"
+    umount "$T/m1" || die "unmounting $1 failed: nothing written"
+    cleanup
+}
 cmd_restore() {
     preflight_dom                       # not preflight: the DOM may be damaged
     f=${1:-}
@@ -778,6 +802,7 @@ cmd_restore() {
     if [ -f "$f.sha256" ]; then
         [ "$(sha "$f")" = "$(cat "$f.sha256")" ] || die "$f does not match $f.sha256: damaged backup"
     fi
+    check_image "$f" "$off"
     say "This writes $f back to the whole DOM ($DOM)."
     [ "$(ask "Continue? (yes/no)" no)" = yes ] || [ "$YES" = 1 ] || die "nothing written"
     critical

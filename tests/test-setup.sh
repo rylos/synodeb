@@ -144,10 +144,54 @@ head -c 1048576 "$B0" > $T/short.img
 check "restore refuses an image of another size" "! $S restore --yes $T/short.img 2>/dev/null"
 head -c "$(stat -c %s "$B0")" /dev/zero > $T/zero.img
 check "restore refuses an image that is not a DOM" "! $S restore --yes $T/zero.img 2>/dev/null"
+# images of another model or boot loader: refused before anything is written, also with --yes and
+# a checksum that matches. Made from the backup, so size, partitions and FAT volume id are right
+MODEL=${SYNODEB_TEST_MODEL:-DS923+}
+variant() { # name sed-script: the backup with a changed SynoBootLoader.conf ('-': without it)
+    v=$T/$1.img
+    cp "$B0" "$v"
+    mount -o "loop,offset=$((s1 * 512))" "$v" $T/b
+    c=$T/b/EFI/boot/SynoBootLoader.conf
+    if [ "$2" = - ]; then rm $c; else sed "$2" $c > $T/variant.conf; cp $T/variant.conf $c; fi
+    umount $T/b
+    sha256sum "$v" | cut -c1-64 > "$v.sha256"
+}
+refused() { # image message: restore --yes stops with this message, the DOM is unchanged
+    r0=$(dom_sha)
+    ! $S restore --yes "$1" > $T/refused.out 2>&1 && grep -q -e "$2" $T/refused.out &&
+        ! grep -q 'This writes' $T/refused.out && [ "$(dom_sha)" = "$r0" ]
+}
+variant model "s/syno_hw_version=[^ ]*/syno_hw_version=DS999+/"
+check "restore refuses an image of another model" "refused $T/model.img 'another model (DS999+)'"
+variant suffix "s/syno_hw_version=[^ ]*/&x/"
+check "restore refuses a model name that only starts like this one" "refused $T/suffix.img 'another model (${MODEL}x)'"
+variant mixed "1,/syno_hw_version=/s/syno_hw_version=[^ ]*/syno_hw_version=DS999+/"
+check "restore refuses an image that names two models" "refused $T/mixed.img 'another model (DS999+, $MODEL)'"
+variant nomodel "s/syno_hw_version=[^ ]*//"
+check "restore refuses an image that names no model" "refused $T/nomodel.img 'no model in it'"
+if [ "$LEGACY" = 1 ]; then
+    variant loader "s/^default 1/set default='1'/; s/^title \(.*\)/menuentry \"\1\" {/"
+else
+    variant loader "s/^set default='1'/default 1/; s/^menuentry \"\(.*\)\" {/title \1/"
+fi
+check "restore refuses the syntax of the other boot loader" "refused $T/loader.img 'not in the syntax'"
+variant noconf -
+check "restore refuses an image without SynoBootLoader.conf" "refused $T/noconf.img 'no EFI/boot/SynoBootLoader.conf'"
+check "nothing left mounted by the refused restores" "! grep -q synodeb /proc/mounts && [ -z \"\$(ls -d /tmp/synodeb.* 2>/dev/null)\" ]"
 check "restore = original image" "$S restore '$B0' --yes && [ \"\$(dom_sha)\" = $ORIG ]"
+# the check of the image needs nothing from the DOM: no partition table, no file systems
+dd if=$T/zero.img of="$SYNOBOOT" bs=1M conv=fsync 2>/dev/null
+check "the DOM is erased" "[ \"\$(dom_sha)\" = \"\$(sha256sum < $T/zero.img | cut -c1-64)\" ]"
+check "restore refuses another model on an erased DOM" "refused $T/model.img 'another model (DS999+)'"
+check "restore on an erased DOM = original image" "$S restore '$B0' --yes && [ \"\$(dom_sha)\" = $ORIG ]"
+rm -f "$B0.sha256"
+check "restore of an image without .sha256" "$S restore '$B0' --yes && [ \"\$(dom_sha)\" = $ORIG ]"
 
 # --- menu: stays after a failed action
 check "menu stays after a failed action" "printf '2\n4\nq\n' | script -qc 'bash $W/synodeb-setup.sh' /dev/null > $T/menu.out 2>&1; grep -q 'not completed' $T/menu.out && grep -q 'Boot entries on the DOM' $T/menu.out"
+
+before=$(dom_sha)
+check "menu: restore of another model refused, the menu stays" "printf '6\n$T/model.img\n4\nq\n' | script -qc 'bash $W/synodeb-setup.sh' /dev/null > $T/menu2.out 2>&1; grep -q 'another model (DS999+)' $T/menu2.out && grep -q 'not completed' $T/menu2.out && grep -q 'Boot entries on the DOM' $T/menu2.out && [ \"\$(dom_sha)\" = $before ]"
 
 # terminal captures for the README
 if [ -n "${CAPTURE:-}" ]; then
