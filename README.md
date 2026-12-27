@@ -37,7 +37,7 @@ This project is not affiliated with, endorsed or supported by Synology Inc. "Syn
 | DS1522+ | AMD Ryzen R1600 | work in progress: installed by users, last checks open |
 | DS918+ | Intel Celeron J3455 | work in progress: installed by a user, last checks open |
 | DS415+ | Intel Atom C2538 | work in progress: installed by a user, last checks open |
-| DS220+ | Intel Celeron J4025 | work in progress: runs on a user's unit, last checks open |
+| DS220+ | Intel Celeron J4025 | community: tested on the hardware by a user (installer not tried yet) |
 | DS1019+ | Intel Celeron J3455 | work in progress: not tried on a unit yet |
 
 `synodeb-setup.sh` refuses a model that is work in progress unless you add `--experimental`: only
