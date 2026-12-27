@@ -520,6 +520,30 @@ with tempfile.TemporaryDirectory() as d:
     check("bay_disks DS920+", m.bay_disks(), {1: ("sda", 4), 4: ("sdc", 2)})
     m.SYS_BLOCK, m.BAYS = saved_blk, saved
 
+# DS920+ revision r1, topology and disks of the report (#26): ASM1061 behind 00:13.0 (ata3-4),
+# 88SE9170 behind 00:13.1 (ata5-6)
+with tempfile.TemporaryDirectory() as d:
+    asm = f"{d}/devices/pci0000:00/0000:00:13.0/0000:01:00.0"
+    mv = f"{d}/devices/pci0000:00/0000:00:13.1/0000:02:00.0"
+    soc = f"{d}/devices/pci0000:00/0000:00:12.0"
+    for c, ports in ((soc, (1, 2)), (asm, (3, 4)), (mv, (5, 6))):
+        for n in ports:
+            os.makedirs(f"{c}/ata{n}/host{n}/target{n}:0:0/{n}:0:0:0")
+    os.makedirs(f"{d}/block")
+    for dev, c, n in (("sdb", soc, 1), ("sdc", soc, 2), ("sdd", asm, 3), ("sde", mv, 5)):
+        os.makedirs(f"{d}/block/{dev}")
+        os.symlink(f"{c}/ata{n}/host{n}/target{n}:0:0/{n}:0:0:0", f"{d}/block/{dev}/device")
+    for cls, want in (("0x010601", "DS920+ r1"), ("0x020000", "DS920+")):
+        with open(f"{mv}/class", "w") as f:
+            f.write(cls + "\n")
+        check(f"ds920_board, {cls} behind 00:13.1",
+              m.ds920_board(f"{d}/devices/pci0000:00"), want)
+    check("ds920_board without the device", m.ds920_board(f"{d}/none"), "DS920+")
+    saved_blk, saved, m.SYS_BLOCK, m.BAYS = m.SYS_BLOCK, m.BAYS, f"{d}/block", m.model_bays("DS920+ r1")
+    check("bay_disks DS920+ r1", m.bay_disks(),
+          {1: ("sdd", 3), 2: ("sde", 5), 3: ("sdb", 1), 4: ("sdc", 2)})
+    m.SYS_BLOCK, m.BAYS = saved_blk, saved
+
 # DS415+: AHCI ports right under the SoC SATA functions, the SiI3132 is not a bay; the
 # model comes from the board file, the DMI name being a placeholder
 with tempfile.TemporaryDirectory() as d:
@@ -665,6 +689,25 @@ try:
     dmn.dimmer_step(tm(2026, 11, 9, 9))          # normal
     check("dimmer writes", writes, [(1, 0x2E, 0, 0x7D), (1, 0x2E, 0, 0x49), (1, 0x2E, 0, 0x2E)])
     check("dimmer state", (dmn.state["led_level_now"], dmn.state["led_mode_now"]), (3, "normal"))
+
+    # DS1522+: nothing at 0x2E, the dimmer at 0x2F takes the bare value
+    def no_2e(bus, addr, reg, value):
+        if addr == 0x2E:
+            raise OSError(6, "No such device or address")
+        writes.append((bus, addr, reg, value))
+    writes.clear()
+    m.i2c_write_byte = no_2e
+    dmn.dimmer = m.MODEL_LED_DIMMER["DS1522+"]
+    dmn.state = {"led_level_now": None, "led_mode_now": None}
+    dmn.dimmer_step(tm(2026, 11, 9, 9))
+    check("ds1522 dimmer at 0x2F", (writes, dmn.state["led_level_now"]), ([(1, 0x2F, None, 0x30)], 3))
+    dmn.dimmer = dim
+    dmn.state = {"led_level_now": None, "led_mode_now": None}
+    try:
+        dmn.dimmer_step(tm(2026, 11, 9, 9))
+        check("no fallback on other models", "written", "OSError")
+    except OSError:
+        check("no fallback on other models", len(writes), 1)
 finally:
     m.i2c_bus_of, m.i2c_write_byte = real_bus, real_write
 

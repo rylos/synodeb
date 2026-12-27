@@ -97,9 +97,9 @@ static int lp3943_probe(struct i2c_client *client)
 	struct device *dev = &client->dev;
 	struct lp3943 *chip;
 	/*
-	 * DS220+: two bays (model.dtb syno_led0-3); its outputs 4-7 are left alone.
+	 * DS220+: two bays (LEDs 0-3); its outputs 4-7 are left alone.
 	 * DS1019+: five bays (outputs 0-9, as DSM maps them)
-	 * DS1621+: six bays (model.dtb syno_led0-11)
+	 * DS1621+: six bays (LEDs 0-11)
 	 */
 	unsigned int nbays = bays ?: dmi_match(DMI_PRODUCT_NAME, "DS220+") ? 2 :
 				     dmi_match(DMI_PRODUCT_NAME, "DS1019+") ? 5 :

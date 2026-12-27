@@ -9,15 +9,14 @@ uses `synology_nas.c` and `leds-synology-lp3943.c` (platforms/geminilake).
 
 ## DS1621+
 
-From DSM 7.4.1 for the DS1621+ (`model.dtb`, `scemd.xml`, `led_brightness.xml`,
-`synoinfo.conf`) and the hardware report in #25 (BIOS M.012.00, board "Bilby"). Nothing below
+As DSM does on this model, and from the hardware report in #25 (BIOS M.012.00, board "Bilby"). Nothing below
 has been checked on a unit running synodeb yet.
 
 - **Bays**: six, on two JMB585: bays 1-3 on ports 1-3 of the one behind root port 00:01.5,
   bays 4-6 on ports 1-3 of the one behind 00:01.6; port 0 of each is an eSATA port. DSM's boot
   log in #25 names ata2-ata4 slots 1-3 and ata7-ata9 slots 4-6. Bay power
   and presence are not FCH GPIOs: they are the pins of a TCA9555 I/O expander at 0x20 on the
-  I2C bus AMDI0010 UID 3 (`syno_smbus_hdd_type "tca9555"` in model.dtb). Both ports are
+  I2C bus AMDI0010 UID 3 (as DSM does on this model). Both ports are
   configured 0xAA (even pins outputs, odd pins inputs); bay n (1-4) has its power on pin
   2n-2 of port 0 and its presence on pin 2n-1, bays 5-6 the same on port 1; both active low.
   That is how DSM drives it on this model. DSM spins all six bays up at once.
@@ -51,7 +50,7 @@ has been checked on a unit running synodeb yet.
   adds entries to `SynoBootLoader.conf` and files next to DSM's. The loader then starts the
   kernel without checking it; that the DS1621+ loader does the same as the DS923+ one is
   expected, not checked yet. The firmware logs Secure
-  Boot events to `EFI/Insyde/` on synoboot1 and a status byte to CMOS 0xE2 (model.dtb), which
+  Boot events to `EFI/Insyde/` on synoboot1 and a status byte to CMOS 0xE2, which
   DSM collects in `/var/log/bios/secure_boot.log`. The first boot still needs the serial
   console.
 

@@ -199,7 +199,7 @@ MODEL_FAN_TABLES = {
             "nic": [(0, 50), (75, 70), (85, 99)], "nic_shutdown": 100,
         },
     },
-    # DS1621+ (scemd.xml of DSM 7.4.1, ADT7490 pwm2): DUAL_MODE_HIGH/LOW in raw PWM values
+    # DS1621+ (as DSM does on this model, ADT7490 pwm2): DUAL_MODE_HIGH/LOW in raw PWM values
     # 60, 80, 130, 220, 255, here as duty % (raw * 99 / 255): 23, 31, 50, 85, 99
     "DS1621+": {
         "high": {
@@ -257,12 +257,15 @@ MODEL_BAYS = {
     "DS1522+": {1: ("00:01.5", 2), 2: ("00:01.5", 1), 3: ("00:01.5", 0),
                 4: ("00:08.2", 0), 5: ("00:08.2", 1)},
     # bays 1-3 on ports 1-3 of the JMB585 behind 00:01.5, bays 4-6 on ports 1-3 of the one
-    # behind 00:01.6; port 0 of each is an eSATA port (model.dtb of DSM 7.4.1)
+    # behind 00:01.6; port 0 of each is an eSATA port
     "DS1621+": {1: ("00:01.5", 1), 2: ("00:01.5", 2), 3: ("00:01.5", 3),
                 4: ("00:01.6", 1), 5: ("00:01.6", 2), 6: ("00:01.6", 3)},
     # bays 1-2 on Marvell 88SE9235 ports 1, 2 (behind 00:13.0; port 3 is the eSATA),
     # bays 3-4 on the SoC SATA 00:12.0
     "DS920+": {1: ("00:13.0", 1), 2: ("00:13.0", 2), 3: ("00:12.0", 0), 4: ("00:12.0", 1)},
+    # its later board revisions, see ds920_board(). r1: bay 1 on an ASMedia ASM1061, bay 2 on a
+    # Marvell 88SE9170 (port 1 is the eSATA)
+    "DS920+ r1": {1: ("00:13.0", 0), 2: ("00:13.1", 0), 3: ("00:12.0", 0), 4: ("00:12.0", 1)},
     # bays 1-2 on Marvell 88SE9215 ports 0, 1 (behind 00:13.0), bays 3-4 on the SoC SATA
     # 00:12.0 (DSM's sata_remap; bays 1 and 4 checked under DSM, #15)
     "DS918+": {1: ("00:13.0", 0), 2: ("00:13.0", 1), 3: ("00:12.0", 0), 4: ("00:12.0", 1)},
@@ -282,7 +285,7 @@ MODEL_BAYS = {
 # DS220+: one fan; a second one read as missing would count as a fan failure every cycle.
 MODEL_FANS = {"DS220+": 1}
 # Fans on an ADT7490 instead of the uP: the hwmon name, the PWM output that drives them all
-# and its fan tachometers (DSM's scemd.xml fan_mapping_config: pwm2, orders 0 and 1, which
+# and its fan tachometers (as DSM does on this model: pwm2, orders 0 and 1, which
 # DSM reads as fan1_input and fan2_input).
 MODEL_ADT_FANS = {"DS1621+": {"hwmon": "adt7490", "pwm": 2, "fans": (1, 2)}}
 # M.2 slot -> PCIe root port of its NVMe controller, per model (model.dtb power_limit order,
@@ -290,9 +293,9 @@ MODEL_ADT_FANS = {"DS1621+": {"hwmon": "adt7490", "pwm": 2, "fans": (1, 2)}}
 # swap between boots). Models not listed get no slot map: better none than a wrong one.
 MODEL_M2 = {
     "DS923+": {1: "00:01.2", 2: "00:01.3"},
-    # model.dtb nvme_slot@1/2 (DSM 7.4.1)
+    # M.2 slots 1 and 2, as DSM does on this model
     "DS1522+": {1: "00:01.2", 2: "00:01.3"},
-    # model.dtb nvme_slot@1/2 (DSM 7.4.1)
+    # M.2 slots 1 and 2, as DSM does on this model
     "DS1621+": {1: "00:01.3", 2: "00:01.4"},
     "DS920+": {1: "00:14.1", 2: "00:14.0"},
     "DS423+": {1: "00:13.3", 2: "00:14.0"},
@@ -320,12 +323,13 @@ MODEL_LED_DIMMER = {
     "DS920+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x49, 0x3D, 0x2E), "default": 3},
     # DS1522+: its led_brightness.xml (DSM 7.4.1, bus 1 = the ATmega1608 bus as on the DS923+).
-    # DSM also writes the same values to 0x2F (plain byte write), not done here
+    # Units have the dimmer either at 0x2E or, without a register, at 0x2F: DSM uses the first
+    # one that answers ("alt_addr")
     "DS1522+": {"bus_of": "atmega1608", "addr": 0x2E, "reg": 0x00,
-                "levels": (0x7D, 0x4C, 0x41, 0x30), "default": 3},
+                "alt_addr": 0x2F, "levels": (0x7D, 0x4C, 0x41, 0x30), "default": 3},
     "DS918+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
-    # DS1621+: its led_brightness.xml (DSM 7.4.1, bus 1: under DSM i2c-1 is the bus of the ADT7490
+    # DS1621+: as DSM does on this model (bus 1: under DSM i2c-1 is the bus of the ADT7490
     # and the RTC, AMDI0010 UID 3, #25)
     "DS1621+": {"bus_of": "adt7490", "addr": 0x2E, "reg": 0x00,
                 "levels": (0x7D, 0x4D, 0x40, 0x30), "default": 3},
@@ -408,6 +412,15 @@ def read(path, default=None):
         return default
 
 
+def ds920_board(devices="/sys/bus/pci/devices"):
+    """MODEL_BAYS key of this DS920+: revision r1 has a SATA controller behind 00:13.1, where
+    the first one has a NIC."""
+    for f in glob.glob(f"{devices}/0000:00:13.1/0000:*/class"):
+        if (read(f) or "").startswith("0x0106"):
+            return "DS920+ r1"
+    return "DS920+"
+
+
 def model_bays(product):
     """Bay map of a model; any other product gets the DS923+ one."""
     return MODEL_BAYS.get(product, MODEL_BAYS["DS923+"])
@@ -460,7 +473,7 @@ def model_name(product, board=BOARD):
 
 
 PRODUCT = model_name(read(DMI_PRODUCT, ""))
-BAYS = model_bays(PRODUCT)
+BAYS = model_bays(ds920_board() if PRODUCT == "DS920+" else PRODUCT)
 FAN_TABLES = model_fan_tables(PRODUCT)
 
 
@@ -558,19 +571,23 @@ class _SmbusArgs(ctypes.Structure):
                 ("size", ctypes.c_uint32), ("data", ctypes.POINTER(_SmbusData))]
 
 
-I2C_SLAVE, I2C_SMBUS, SMBUS_WRITE, SMBUS_BYTE_DATA = 0x0703, 0x0720, 0, 2
+I2C_SLAVE, I2C_SMBUS, SMBUS_WRITE, SMBUS_BYTE, SMBUS_BYTE_DATA = 0x0703, 0x0720, 0, 1, 2
 
 
 def i2c_write_byte(bus, addr, reg, value):
-    """SMBus write byte data through /dev/i2c-<bus> (loads i2c-dev if needed)."""
+    """SMBus write byte data, or send byte if reg is None, through /dev/i2c-<bus> (loads
+    i2c-dev if needed)."""
     dev = f"/dev/i2c-{bus}"
     if not os.path.exists(dev):
         run_quiet(["modprobe", "i2c-dev"])
     fd = os.open(dev, os.O_RDWR)
     try:
         fcntl.ioctl(fd, I2C_SLAVE, addr)
-        data = _SmbusData(byte=value)
-        fcntl.ioctl(fd, I2C_SMBUS, _SmbusArgs(SMBUS_WRITE, reg, SMBUS_BYTE_DATA, ctypes.pointer(data)))
+        if reg is None:
+            args = _SmbusArgs(SMBUS_WRITE, value, SMBUS_BYTE, None)
+        else:
+            args = _SmbusArgs(SMBUS_WRITE, reg, SMBUS_BYTE_DATA, ctypes.pointer(_SmbusData(byte=value)))
+        fcntl.ioctl(fd, I2C_SMBUS, args)
     finally:
         os.close(fd)
 
@@ -1275,7 +1292,13 @@ class Daemon:
         bus = i2c_bus_of(self.dimmer["bus_of"])
         if bus is None:
             raise OSError(f"no I2C bus with {self.dimmer['bus_of']}")
-        i2c_write_byte(bus, self.dimmer["addr"], self.dimmer["reg"], self.dimmer["levels"][level])
+        value = self.dimmer["levels"][level]
+        try:
+            i2c_write_byte(bus, self.dimmer["addr"], self.dimmer["reg"], value)
+        except OSError:
+            if "alt_addr" not in self.dimmer:
+                raise
+            i2c_write_byte(bus, self.dimmer["alt_addr"], None, value)
         log.info("front-panel LEDs: level %d (%s)", level, LED_MODES[code])
         self.state["led_level_now"], self.state["led_mode_now"] = level, LED_MODES[code]
 

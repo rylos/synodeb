@@ -4,9 +4,14 @@ Models: DS918+ and DS1019+ (wip: `synodeb-setup.sh install --experimental`). Boa
 `boards/ds918plus.conf`, `boards/ds1019plus.conf`. The DS1019+ is a five-bay DS918+: the
 section [DS1019+](#ds1019) lists what differs.
 
-Not yet checked on a unit: everything below comes from DSM 7.3.2 for the DS918+ (its
-`synobios`, kernel command line, `scemd`, `scemd.xml`, `led_brightness.xml` and `synoinfo.conf`)
-and from hardware reports in #15 (DSM 7.3.2 and 7.4.1, BIOS M.034).
+Everything below is as DSM does on this model, together with the hardware reports in #15
+(DSM 7.3.2 and 7.4.1, BIOS M.034). What was measured on a unit is marked as such.
+
+Checked on a DS918+ (#15, BIOS M.034, installed from DSM 7.2.2 with kernel 6.18.71-28 and synodeb
+4.24, four disks and two NVMe drives): installer over SSH, boot from NVMe, the four bays powered one
+at a time and their presence pins read (all four with a disk in), both fan tachometers, disk, CPU
+and M.2 temperatures, the RTC, and DSM's MAC addresses on both LAN ports. Not reported yet:
+power-off and power-on from the button, disk LEDs, which physical bay each number is, hot-plug.
 
 ## Hardware
 
@@ -23,12 +28,14 @@ and from hardware reports in #15 (DSM 7.3.2 and 7.4.1, BIOS M.034).
   `sata_remap=0>2:1>3:2>0:3>1`, bays 1 and 4 checked under DSM (#15).
 - **Fans**: two, duty set on the microcontroller (`V<nn>`, as the other models); DSM's
   `fan_fail` inputs are north GPIO 17 and 16, read as pulse tachometers, as on the DS920+.
-  Curves: `scemd.xml` DUAL_MODE_HIGH/LOW (disks, M.2, CPU), in synohwd.
+  These two pads cannot be used as interrupts (`pin 17 cannot be used as IRQ`, error -EPERM in
+  the kernel log): the driver polls them instead, 840 and 870 rpm at 20 % on a unit (#15).
+  Curves: DSM's two fan modes for this model (disks, M.2, CPU), in synohwd.
 - **Disk LEDs**: TI LP3943 described in ACPI (LED3943, as on the DS920+), output 2n green and
   2n+1 orange of bay n+1, lit when the output sinks (DSM's driver has no inverted mode for this
   model); enable line north GPIO 14, high.
-- **Front LED brightness**: `led_brightness.xml` of DSM 7.3.2: I2C bus 1 (the SMBus of the SoC,
-  as on the DS920+), address 0x2e, register 0, levels 0x7d (off), 0x4c, 0x46, 0x40 (default).
+- **Front LED brightness**: as DSM does on this model: the SMBus of the SoC (as on the
+  DS920+), address 0x2e, register 0, levels 0x7d (off), 0x4c, 0x46, 0x40 (default).
 - **Microcontroller**: LPSS UART 1 (PCI 00:18.1, 8086:5abe; ttyS1 under DSM), 9600 8N1, the
   same commands as the other models, 'C' before a restart and '1' before a power-off. The
   serial console is LPSS UART 2 (00:18.2, ttyS2 under DSM, 115200 8N1). UART 0 (00:18.0) is
@@ -41,10 +48,9 @@ and from hardware reports in #15 (DSM 7.3.2 and 7.4.1, BIOS M.034).
   bus numbers move with the M.2 slots in use (02/03:00.0 with none, 03/04:00.0 with slot 2,
   04/05:00.0 with both; measured under DSM, #15).
 - **M.2**: two NVMe slots (`supportnvme`): slot 1 behind root port 00:13.1, slot 2 behind
-  00:13.2, power limits 13.2 W and 6.6 W (the DS918+ entry of DSM's NVMe table in `scemd`; this
-  model has no `model.dtb`). Measured under DSM 7.4.1 with both slots filled (#15); with slot 1
-  empty its root port does not appear at all (reported there). synohwd's slot map and `nvme-power-limit`
-  use them.
+  00:13.2, power limits 13.2 W and 6.6 W, as DSM sets on this model. The slots were
+  measured under DSM 7.4.1 with both filled (#15); with slot 1 empty its root port does not
+  appear at all (reported there). synohwd's slot map and `nvme-power-limit` use them.
 - **Boot flash**: GRUB 2 (`GRUB_VER` grub-2.x), `EFI/boot/SynoBootLoader.conf` on synoboot1.
   120 MiB, GPT, synoboot1 FAT 32 MiB, synoboot2 ext2 84 MiB, with the volume ids of the DS920+
   and DS923+ (FAT 10EE-589C, ext2 45e5b07d-...): measured under DSM 7.3.2 (#15).
@@ -64,9 +70,8 @@ powers all its bays) and not hot-plugged.
 
 ## DS1019+
 
-From DSM 7.4.1 for the DS1019+ (kernel command line, `scemd.xml`, `led_brightness.xml`,
-`synoinfo.conf`) and the hardware reports in #24 (BIOS M.412). Everything not listed here is as
-on the DS918+.
+As DSM does on this model, together with the hardware reports in #24 (BIOS M.412). Everything
+not listed here is as on the DS918+.
 
 - **Bays**: five. Bays 1-4 have the DS918+ pins; bay 5 has its presence on west line 22
   (ISH_GPIO_6, DSM 177) and its power on west line 18 (ISH_GPIO_2, DSM 173). DSM spins the
@@ -93,6 +98,5 @@ groups).
 
 ## To check on a unit
 
-Installation over SSH, the presence pins of bays 2-4 (owned by the host or not), fan
-tachometers, LEDs and their brightness levels, the microcontroller on UART 1, RTC alarm and
-scheduled power-on.
+DS918+: disk LEDs, power-off, the power button, hot-plug, scheduled power-on. DS1019+: everything,
+it has not been booted with synodeb yet.

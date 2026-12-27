@@ -18,9 +18,8 @@ Patch `0003-ahci-synology-jmb585-phy` holds the JMB585 PHY tuning of each model.
 
 ## DS1522+
 
-From DSM 7.4.1 for the DS1522+ (`model.dtb`, `scemd.xml`, `led_brightness.xml`,
-`synoinfo.conf`) and the hardware reports in #11 (BIOS M.305). Everything not listed here is as
-on the DS923+.
+As DSM does on this model, together with the hardware reports in #11 (BIOS M.305). Everything
+not listed here is as on the DS923+.
 
 - **Bays**: five. Bays 1-4 have the DS923+ pins (power 4, 5, 8, 9; presence 10, 11, 13, 14);
   bay 5 has its power on GPIO 91 and its presence on GPIO 16. Bays 3-5 checked under DSM with
@@ -38,8 +37,9 @@ on the DS923+.
 - **Fans**: DUAL_MODE_HIGH/LOW with a 50 % floor; disk curves as on the DS923+, M.2 60/70/99 %
   from 46/55/64 °C, CPU 60/70/80/99 % from 65/70/75/80 °C (high) or 70/75/80/85 °C (low),
   shutdown at 95 °C.
-- **Front LED brightness**: 0x7D, 0x4C, 0x41, 0x30 at 0x2E (register 0) on the ATmega1608 bus;
-  DSM also writes the same values to 0x2F, which synohwd does not.
+- **Front LED brightness**: 0x7D, 0x4C, 0x41, 0x30 at 0x2E (register 0) or, on units
+  where nothing answers there, at 0x2F (no register), on the ATmega1608 bus; synohwd tries
+  them in that order, as DSM does (0x2F checked on a unit, #11).
 - **Boot flash**, **microcontroller**, **console**, **RTC**, **USB VBUS**: as on the DS923+.
 
 Kernel: table `ds1522plus` in `synology_nas.c` (the `ds923plus` one with bay 5, the spin-up
