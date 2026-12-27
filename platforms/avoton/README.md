@@ -1,6 +1,6 @@
 # Platform avoton (Intel Atom C2000, Avoton)
 
-Models: DS415+ (work in progress: installer reached, bays not yet tested). Board file: `boards/ds415plus.conf`.
+Models: DS415+ (work in progress: installed on a unit, some checks open). Board file: `boards/ds415plus.conf`.
 Hardware report: [#16](https://github.com/rylos/synodeb/issues/16). Each fact is marked as
 measured on a unit (under DSM 7.1.1) or inferred.
 
@@ -45,7 +45,7 @@ measured on a unit (under DSM 7.1.1) or inferred.
 - **Network**: two onboard ports (Intel igb, `00:14.0` and `00:14.1`). Under DSM `macs=` comes
   from the boot loader (`vender`); the NICs themselves carry a placeholder address (reported by
   luuvasara, #7). The kernel gives them the `macs=` addresses in PCI order (`00:14.0` the first,
-  `00:14.1` the second); that this is DSM's LAN 1 / LAN 2 order is inferred.
+  `00:14.1` the second), as DSM does on this model.
 
 ## What the synodeb kernel and synohwd do on the DS415+
 

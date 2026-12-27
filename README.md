@@ -34,23 +34,30 @@ This project is not affiliated with, endorsed or supported by Synology Inc. "Syn
 | **DS923+** | AMD Ryzen R1600 | supported, fully tested |
 | **DS920+** | Intel Celeron J4125 | supported, fully tested |
 | DS423+ | Intel Celeron J4125 | community: tested on the hardware by a user |
-| DS1522+ | AMD Ryzen R1600 | work in progress |
-| DS918+ | Intel Celeron J3455 | work in progress |
-| DS1019+ | Intel Celeron J3455 | work in progress |
-| DS220+ | Intel Celeron J4025 | work in progress |
-| DS720+ | Intel Celeron J4125 | work in progress |
-| DS415+ | Intel Atom C2538 | work in progress |
+| DS1522+ | AMD Ryzen R1600 | work in progress: installed by users, last checks open |
+| DS918+ | Intel Celeron J3455 | work in progress: installed by a user, last checks open |
+| DS415+ | Intel Atom C2538 | work in progress: installed by a user, last checks open |
+| DS220+ | Intel Celeron J4025 | work in progress: runs on a user's unit, last checks open |
+| DS1019+ | Intel Celeron J3455 | work in progress: not tried on a unit yet |
+| DS720+ | Intel Celeron J4125 | work in progress: not tried on a unit yet |
+
+`synodeb-setup.sh` refuses a model that is work in progress unless you add `--experimental`: only
+do that if you can recover the NAS and want to help with testing. The DS1621+ is being
+prepared ([#25](https://github.com/rylos/synodeb/issues/25)).
 
 More models are planned in [#7](https://github.com/rylos/synodeb/discussions/7): if you own one
 and want to help, say hello there. [Adding a model](docs/porting.md) lists what a new model needs.
 
 ## What works
 
+On the supported models:
+
 - **Boot** from the internal DOM through the Synology boot loader; DSM stays bootable.
 - **Disks**: every SATA bay with DSM-style staggered spin-up, hot-plug and activity LEDs; both
-  NVMe slots with the DSM power limit.
+  M.2 NVMe slots with the DSM power limit.
 - **Network**: the onboard ports; on the DS923+ also the E10G22-T1-Mini 10 GbE card.
-- **Front panel**: power and status LEDs, beeper, power button (clean shutdown), reset button.
+- **Front panel**: power and status LEDs, beeper, power button (clean shutdown), reset button,
+  LED brightness on a schedule (DS920+ and DS923+).
 - **Fans** on the DSM curves, with failure alerts.
 - **Power**: power off and reboot, power on after an AC loss, scheduled power on, hardware
   watchdog.
@@ -79,7 +86,8 @@ and internet access.
 3. **Reboot** (`sudo reboot`). After 2-3 minutes one long beep: the installer is ready.
 4. **Connect** with the command and one-time password the script printed, choose
    *Start installer* and install Debian. Leave the DOM (the 128 MB disk) alone; to keep DSM,
-   install on a disk DSM does not use.
+   install on a disk DSM does not use. A pause of several minutes at 15% of the last step is
+   normal.
 5. The NAS reboots into Debian: `ssh <user>@<address>`.
 
 Until the installation completes, any reboot brings DSM back. Details, partitioning advice
@@ -95,9 +103,11 @@ and troubleshooting: [docs/install.md](docs/install.md).
 - [Kernel](docs/kernel.md): series, updates, headers and DKMS
 - [How it works and building](docs/development.md): DOM, drivers, build, CI, models
 - [Serial console](docs/serial.md), for debugging
+- [Adding a model](docs/porting.md): what a new model needs, support tiers
 - Hardware notes per platform: [r1000](platforms/r1000/README.md) (DS923+, DS1522+),
-  [geminilake](platforms/geminilake/README.md) (DS920+),
-  [apollolake](platforms/apollolake/README.md) (DS918+, DS1019+), [avoton](platforms/avoton/README.md) (DS415+)
+  [geminilake](platforms/geminilake/README.md) (DS920+, DS423+, DS220+, DS720+),
+  [apollolake](platforms/apollolake/README.md) (DS918+, DS1019+),
+  [avoton](platforms/avoton/README.md) (DS415+)
 
 ## Known limitations
 

@@ -326,7 +326,7 @@ static struct gpiod_lookup_table ds415plus_gpios = {
 };
 
 /*
- * DS720+ (model.dtb and model_r1.dtb of DSM 7.4.1): the two board revisions have other bay
+ * DS720+ (as DSM does on this model): the two board revisions have other bay
  * pins and another fan tachometer. Revision r1 (#27) has the ones of bays 3-4 of the DS920+.
  */
 static struct gpiod_lookup_table ds720_gpios = {

@@ -166,7 +166,7 @@ MODEL_FAN_TABLES = {
             "nic": FAN_TABLES["low"]["nic"], "nic_shutdown": FAN_TABLES["low"]["nic_shutdown"],
         },
     },
-    # DS720+ (scemd.xml of DSM 7.4.1): DUAL_MODE_HIGH/LOW, 10 Hz; no NIC sensor
+    # DS720+ (as DSM does on this model): DUAL_MODE_HIGH/LOW, 10 Hz; no NIC sensor
     "DS720+": {
         "high": {
             "disk": [(0, 20), (41, 30), (46, 50), (50, 60), (53, 99)], "disk_shutdown": 61,
@@ -269,7 +269,7 @@ MODEL_BAYS = {
     "DS423+": {1: ("00:13.0", 0), 2: ("00:13.0", 1), 3: ("00:12.0", 0), 4: ("00:12.0", 1)},
     # both bays on the SoC SATA 00:12.0, bay 1 on port 1 and bay 2 on port 0 (model.dtb ata_port)
     "DS220+": {1: ("00:12.0", 1), 2: ("00:12.0", 0)},
-    # both bays on the SoC SATA, in order (model.dtb; checked on revision r1, #27)
+    # both bays on the SoC SATA, in order (checked on revision r1, #27)
     "DS720+": {1: ("00:12.0", 0), 2: ("00:12.0", 1)},
     "DS720+ r1": {1: ("00:12.0", 0), 2: ("00:12.0", 1)},
     # bays 1-2 on the SoC SATA 00:18.0 (6 Gbps), bays 3-4 on ports 0, 1 of 00:17.0 (3 Gbps);
@@ -284,11 +284,11 @@ MODEL_FANS = {"DS220+": 1, "DS720+": 1}
 # swap between boots). Models not listed get no slot map: better none than a wrong one.
 MODEL_M2 = {
     "DS923+": {1: "00:01.2", 2: "00:01.3"},
-    # model.dtb nvme_slot@1/2 (DSM 7.4.1)
+    # M.2 slots 1 and 2, as DSM does on this model
     "DS1522+": {1: "00:01.2", 2: "00:01.3"},
     "DS920+": {1: "00:14.1", 2: "00:14.0"},
     "DS920+ r1": {1: "00:14.1", 2: "00:14.0"},
-    # model.dtb and model_r1.dtb nvme_slot@1/2 (DSM 7.4.1)
+    # M.2 slots 1 and 2, as DSM does on this model
     "DS720+": {1: "00:14.1", 2: "00:13.2"},
     "DS720+ r1": {1: "00:14.0", 2: "00:14.1"},
     "DS423+": {1: "00:13.3", 2: "00:14.0"},
@@ -326,7 +326,7 @@ MODEL_LED_DIMMER = {
     # DS1019+: its led_brightness.xml (DSM 7.4.1), the same as the DS918+ one
     "DS1019+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                 "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
-    # DS720+: its led_brightness.xml (DSM 7.4.1, bus 1), the DS918+ values
+    # DS720+: as DSM does on this model (bus 1), the DS918+ values
     "DS720+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
     # DS220+: its led_brightness.xml (DSM 7.3.2, bus 1 = SMBus I801 there), the DS918+ values
