@@ -98,6 +98,5 @@ groups).
 
 ## To check on a unit
 
-Installation over SSH, the presence pins of bays 2-4 (owned by the host or not), fan
-tachometers, LEDs and their brightness levels, the microcontroller on UART 1, RTC alarm and
-scheduled power-on.
+DS918+: disk LEDs, power-off, the power button, hot-plug, scheduled power-on. DS1019+: everything,
+it has not been booted with synodeb yet.

@@ -45,7 +45,7 @@ measured on a unit (under DSM 7.1.1) or inferred.
 - **Network**: two onboard ports (Intel igb, `00:14.0` and `00:14.1`). Under DSM `macs=` comes
   from the boot loader (`vender`); the NICs themselves carry a placeholder address (reported by
   luuvasara, #7). The kernel gives them the `macs=` addresses in PCI order (`00:14.0` the first,
-  `00:14.1` the second); that this is DSM's LAN 1 / LAN 2 order is inferred.
+  `00:14.1` the second), as DSM does on this model.
 
 ## What the synodeb kernel and synohwd do on the DS415+
 
