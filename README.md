@@ -57,7 +57,7 @@ On the supported models:
   M.2 NVMe slots with the DSM power limit.
 - **Network**: the onboard ports; on the DS923+ also the E10G22-T1-Mini 10 GbE card.
 - **Front panel**: power and status LEDs, beeper, power button (clean shutdown), reset button,
-  LED brightness on a schedule.
+  LED brightness on a schedule (DS920+ and DS923+).
 - **Fans** on the DSM curves, with failure alerts.
 - **Power**: power off and reboot, power on after an AC loss, scheduled power on, hardware
   watchdog.
