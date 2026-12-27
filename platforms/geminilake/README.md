@@ -5,8 +5,8 @@ Models: DS920+ (supported), DS423+ (community), DS220+ (wip). Board files:
 
 DS220+ (read under DSM 7.3.2, BIOS Insyde M.312.00, DMI "Synology" / "DS220+"): two bays,
 Celeron J4025. As DSM does on this model: bay power 20/21, presence 35/36 (the first two DS920+
-bays), USB VBUS 29/30, spin-up groups <1 1>, delay 11, disk LEDs lp3943 (syno_led0-3). Both bays on the SoC
-AHCI 00:12.0, bay 1 on port 1 and bay 2 on port 0. The same UARTs (microcontroller 00:18.0,
+bays), USB VBUS 29/30, spin-up groups <1 1>, delay 11, disk LEDs on the LP3943 (outputs 0-3).
+Both bays on the SoC AHCI 00:12.0, bay 1 on port 1 and bay 2 on port 0. The same UARTs (microcontroller 00:18.0,
 console 00:18.2), RTC35390, LED3943 and DOM (FAT 10EE-589C, ext2 45e5b07d-...) as the DS920+.
 NICs 2x RTL8168, LAN 1 = 01:00.0, LAN 2 = 02:00.0. One fan; its tachometer (39) and the disk
 LED enable (17) were taken from the DS920+ and then measured on a unit under Debian:
