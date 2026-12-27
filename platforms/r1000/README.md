@@ -18,9 +18,8 @@ Patch `0003-ahci-synology-jmb585-phy` holds the JMB585 PHY tuning of each model.
 
 ## DS1522+
 
-From DSM 7.4.1 for the DS1522+ (`model.dtb`, `scemd.xml`, `led_brightness.xml`,
-`synoinfo.conf`) and the hardware reports in #11 (BIOS M.305). Everything not listed here is as
-on the DS923+.
+As DSM does on this model, together with the hardware reports in #11 (BIOS M.305). Everything
+not listed here is as on the DS923+.
 
 - **Bays**: five. Bays 1-4 have the DS923+ pins (power 4, 5, 8, 9; presence 10, 11, 13, 14);
   bay 5 has its power on GPIO 91 and its presence on GPIO 16. Bays 3-5 checked under DSM with
