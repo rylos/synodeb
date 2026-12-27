@@ -66,6 +66,18 @@
  * before loading igb (low 500 ms, then high), and the line stays requested
  * so that the cache keeps it high.
  *
+ * The DS916+ (platform braswell, Pentium N3710) has all its GPIOs on the north
+ * community of the SoC, INT33FF:01 (see ds916_gpios). Its kernel (pinctrl-cherryview)
+ * numbers the lines of a community by pad, with gaps (0-8, 15-27, 30-41, 45-56,
+ * 60-72), while DSM numbers the pads of all communities one after the other: its
+ * 56-114 are the north pads, so 71 is line 21 and 93 line 48. Disks are powered one
+ * at a time, 5 s apart. The disk LEDs are the LP3943 of the DS415+ (SMBus of the
+ * SoC, 0x60, not in ACPI), the RTC is the CMOS one. The microcontroller is on the
+ * second LPSS UART (PCI 00:1e.4, ttyS1), an older LPSS with the private registers
+ * at 0x800, driven by 8250_lpss. One GPIO switches the USB VBUS of the SoC xHCI;
+ * the boot flash is on another port. The two Intel I211 NICs carry a placeholder
+ * MAC address: the macs= list gives theirs.
+ *
  * Implements, following the DSM 7.4 GPL kernel sources and the model.dtb of
  * the DS923+ (platform "r1000", board "Bilby"), the parts of the hardware DSM
  * drives itself:
@@ -141,12 +153,14 @@
  * geminilake: microcontroller on LPSS UART 0 (PCI 00:18.0), 16550 registers
  * with reg-shift 2 in BAR 0 and the LPSS private registers at 0x200. Its
  * 100 MHz clock goes through an M/N divider: 100 MHz * 576 / 31250 is
- * 1.8432 MHz, divisor 12 for 9600 baud.
+ * 1.8432 MHz, divisor 12 for 9600 baud. braswell: the same, but the private
+ * registers are at 0x800 (as in 8250_lpss and the ACPI LPSS driver).
  */
 #define LPSS_UP_DEVFN	PCI_DEVFN(0x18, 0)	/* default; struct syno_model up_devfn */
-#define LPSS_PRIV	0x200
-#define LPSS_CLOCK	(LPSS_PRIV + 0x00)	/* bit 0 enable, M 1-15, N 16-30, bit 31 update */
-#define LPSS_RESETS	(LPSS_PRIV + 0x04)	/* bits 0-1: out of reset */
+#define LPSS_PRIV	0x200	/* private registers: default; struct syno_model up_priv */
+#define LPSS_PRIV_BSW	0x800
+#define LPSS_CLOCK	0x00	/* bit 0 enable, M 1-15, N 16-30, bit 31 update */
+#define LPSS_RESETS	0x04	/* bits 0-1: out of reset */
 #define LPSS_UP_M	576
 #define LPSS_UP_N	31250
 #define LPSS_UP_CLK	1843200
@@ -208,6 +222,7 @@ MODULE_PARM_DESC(fan_pulses, "Tachometer pulses per fan revolution");
 #define ICH_GPIO	"gpio_ich"	/* Avoton legacy GPIO block (lpc_ich + gpio-ich) */
 #define APL_GPIO_N	"INT3452:00"	/* Apollo Lake community north (UID 1) */
 #define APL_GPIO_W	"INT3452:02"	/* Apollo Lake community west (UID 3) */
+#define BSW_GPIO_N	"INT33FF:01"	/* Braswell community north (UID 2) */
 
 static struct gpiod_lookup_table ds923plus_gpios = {
 	.dev_id = DRV_NAME,
@@ -378,6 +393,32 @@ static struct gpiod_lookup_table ds1019_gpios = {
 	},
 };
 
+/*
+ * DS916+ (kernel command line of DSM 7.2.1 and the pad registers under it, on one unit):
+ * DSM's 56, 59, 63, 57 (presence, active low) and 61, 60, 71, 58 (power, active high) are
+ * bays 1-4, its 93 is the USB VBUS (active high). Not confirmed yet: the tachometers are the
+ * only two GPIO inputs that keep toggling (DSM 91 and 99; which fan is which is not known),
+ * and the disk LED enable (DSM 96, high under DSM) is the one an owner uses under Linux.
+ */
+static struct gpiod_lookup_table ds916_gpios = {
+	.dev_id = DRV_NAME,
+	.table = {
+		GPIO_LOOKUP_IDX(BSW_GPIO_N, 48, "usb-vbus", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(BSW_GPIO_N, 5, "power", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(BSW_GPIO_N, 4, "power", 1, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(BSW_GPIO_N, 21, "power", 2, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(BSW_GPIO_N, 2, "power", 3, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(BSW_GPIO_N, 0, "present", 0, GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP_IDX(BSW_GPIO_N, 3, "present", 1, GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP_IDX(BSW_GPIO_N, 7, "present", 2, GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP_IDX(BSW_GPIO_N, 1, "present", 3, GPIO_ACTIVE_LOW),
+		GPIO_LOOKUP_IDX(BSW_GPIO_N, 46, "fan-tach", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(BSW_GPIO_N, 54, "fan-tach", 1, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(BSW_GPIO_N, 51, "disk-led-ctrl", 0, GPIO_ACTIVE_HIGH),
+		{ }
+	},
+};
+
 /* What differs between the models this driver supports. */
 enum syno_up { UP_AMD, UP_LPSS, UP_PIO };
 
@@ -403,6 +444,7 @@ struct syno_model {
 	const char *lp3943_bus;
 	enum syno_up up;		/* microcontroller UART */
 	unsigned int up_devfn;		/* UP_LPSS: its PCI function (0: 00:18.0) */
+	unsigned int up_priv;		/* UP_LPSS: its private registers (0: 0x200) */
 	/*
 	 * Onboard NICs without a MAC address of their own, in the order of
 	 * the macs= list (DSM's eth0, eth1, ...): PCI device names, or those of
@@ -542,6 +584,23 @@ static const struct syno_model ds1019plus = {
 	.nics = ds918_nics,
 };
 
+/* DSM: eth0 01:00.0 behind root port 00:1c.0, eth1 02:00.0 behind 00:1c.1 */
+static const char * const ds916_nics[] = { "0000:00:1c.0", "0000:00:1c.1", NULL };
+
+static const struct syno_model ds916plus = {
+	.name = "DS916+",
+	.bays = 4,
+	.spinup_groups = "1,1,1,1",
+	.spinup_delay = 5,
+	.gpios = &ds916_gpios,
+	.gpio_chip = BSW_GPIO_N,
+	.lp3943_bus = "SMBus I801 adapter",
+	.up = UP_LPSS,
+	.up_devfn = PCI_DEVFN(0x1e, 4),
+	.up_priv = LPSS_PRIV_BSW,
+	.nics = ds916_nics,
+};
+
 /* the model found at init, used by probe and the I2C work */
 static const struct syno_model *model;
 
@@ -564,6 +623,7 @@ struct syno {
 	unsigned int nbays;
 	struct syno_bay bay[MAX_BAYS];
 	struct gpio_desc *vbus[NUM_USB];
+	int nvbus;			/* VBUS switches in the model's GPIO table */
 	struct gpio_desc *tach[NUM_FANS];
 	struct gpio_desc *disk_led_ctrl;	/* optional */
 	struct syno_tach_count pulses[NUM_FANS];
@@ -809,7 +869,7 @@ static void syno_poll(struct work_struct *work)
 
 /*
  * 16550 registers of the microcontroller UART: 32-bit MMIO with reg-shift 2
- * (r1000, geminilake), or 8-bit I/O ports (avoton, mapped with ioport_map).
+ * (r1000, the LPSS models), or 8-bit I/O ports (avoton, mapped with ioport_map).
  */
 static u32 syno_up_in(void __iomem *p, unsigned int reg)
 {
@@ -854,10 +914,11 @@ static void syno_up_write(struct syno *ds, u8 c)
 	syno_up_wait(p, UART_LSR_TEMT, 100000);
 	if (model->up == UP_LPSS) {
 		u32 v = BIT(0) | (LPSS_UP_M << 1) | (LPSS_UP_N << 16);
+		void __iomem *priv = p + (model->up_priv ?: LPSS_PRIV);
 
-		writel(3, p + LPSS_RESETS);
-		writel(v, p + LPSS_CLOCK);
-		writel(v | BIT(31), p + LPSS_CLOCK);
+		writel(3, priv + LPSS_RESETS);
+		writel(v, priv + LPSS_CLOCK);
+		writel(v | BIT(31), priv + LPSS_CLOCK);
 	}
 	syno_up_out(p, UART_LCR, UART_LCR_DLAB | UART_LCR_WLEN8);
 	syno_up_out(p, UART_DLL, div & 0xff);
@@ -964,11 +1025,17 @@ static int vbus_set(struct syno *ds, int port, bool on)
 	return gpiod_direction_output(ds->vbus[port], on);
 }
 
-/* usb_vbus: both slots ("a b" on read, one value for both on write) */
+/*
+ * usb_vbus: both slots ("a b" on read, one value for both on write). A model with a
+ * single switch (DS916+) has one value, and no usb2_vbus. A second switch that is in the
+ * GPIO table but could not be requested still reads and fails as -ENODEV.
+ */
 static ssize_t usb_vbus_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
 	struct syno *ds = dev_get_drvdata(dev);
 
+	if (ds->nvbus == 1)
+		return sysfs_emit(buf, "%d\n", vbus_get(ds, 0));
 	return sysfs_emit(buf, "%d %d\n", vbus_get(ds, 0), vbus_get(ds, 1));
 }
 
@@ -982,7 +1049,7 @@ static ssize_t usb_vbus_store(struct device *dev, struct device_attribute *attr,
 	if (ret)
 		return ret;
 	ret = vbus_set(ds, 0, on);
-	if (!ret)
+	if (!ret && ds->nvbus != 1)
 		ret = vbus_set(ds, 1, on);
 	return ret ?: count;
 }
@@ -1038,6 +1105,8 @@ static umode_t syno_attr_visible(struct kobject *kobj, struct attribute *attr, i
 		return 0;		/* presence pin refused by the GPIO driver */
 	if (!strncmp(attr->name, "usb", 3) && !ds->vbus[0] && !ds->vbus[1])
 		return 0;		/* no VBUS switch (DS415+) */
+	if (attr == &dev_attr_usb2_vbus.attr && ds->nvbus == 1)
+		return 0;		/* one VBUS switch (DS916+) */
 	return attr->mode;
 }
 
@@ -1107,7 +1176,7 @@ static const struct hwmon_chip_info syno_hwmon_chip = {
 
 /* ---------------------------------------------------------------- I2C */
 
-/* DS415+: an LP3943 LED is lit while its output is released */
+/* DS415+, DS916+: an LP3943 LED is lit while its output is released */
 static const struct property_entry syno_lp3943_props[] = {
 	PROPERTY_ENTRY_BOOL("synology,leds-active-low"),
 	{ }
@@ -1142,7 +1211,7 @@ static bool is_syno_adapter(struct device *dev)
 	return adev && acpi_dev_hid_uid_match(adev, model->rtc_bus_hid, model->rtc_bus_uid);
 }
 
-/* avoton: the SMBus of the SoC (i2c-i801, a module) carries the LP3943 */
+/* avoton, braswell: the SMBus of the SoC (i2c-i801, a module) carries the LP3943 */
 static bool is_led_adapter(struct device *dev)
 {
 	struct i2c_adapter *adap = i2c_verify_adapter(dev);
@@ -1397,6 +1466,7 @@ static void syno_up_release(void *data)
  */
 static void syno_up_map(struct syno *ds)
 {
+	unsigned int len = (model->up_priv ?: LPSS_PRIV) + 0x10;
 	struct pci_dev *up;
 
 	if (model->up == UP_AMD) {
@@ -1407,13 +1477,12 @@ static void syno_up_map(struct syno *ds)
 	} else {
 		up = pci_get_domain_bus_and_slot(0, 0, model->up_devfn ?: LPSS_UP_DEVFN);
 		if (up && up->vendor == PCI_VENDOR_ID_INTEL &&
-		    pci_resource_len(up, 0) >= LPSS_PRIV + 0x10) {
+		    pci_resource_len(up, 0) >= len) {
 			pm_runtime_get_sync(&up->dev);
 			if (devm_add_action_or_reset(ds->dev, syno_up_release, up))
 				return;
 			ds->up_pci = up;
-			ds->up = devm_ioremap(ds->dev, pci_resource_start(up, 0),
-					      LPSS_PRIV + 0x10);
+			ds->up = devm_ioremap(ds->dev, pci_resource_start(up, 0), len);
 		} else {
 			pci_dev_put(up);
 		}
@@ -1440,8 +1509,9 @@ static int syno_probe(struct platform_device *pdev)
 	platform_set_drvdata(pdev, ds);
 
 	/* USB first: the boot device may sit behind these ports. */
+	ds->nvbus = gpiod_count(dev, "usb-vbus");
 	for (i = 0; i < NUM_USB; i++) {
-		/* optional: the DS415+ has no VBUS switch */
+		/* optional: the DS415+ has no VBUS switch, the DS916+ one */
 		ds->vbus[i] = devm_gpiod_get_index_optional(dev, "usb-vbus", i, GPIOD_ASIS);
 		/* pinctrl-amd not bound yet: come back later, never give up on USB */
 		if (PTR_ERR(ds->vbus[i]) == -EPROBE_DEFER)
@@ -1499,7 +1569,7 @@ static int syno_probe(struct platform_device *pdev)
 		dev_info(dev, "NIC PHYs reset\n");
 	}
 
-	/* models with a disk LED enable (DS920+, DS918+, DS415+): on, as DSM leaves it */
+	/* models with a disk LED enable (DS920+, DS918+, DS415+, DS916+): on, as DSM leaves it */
 	ds->disk_led_ctrl = devm_gpiod_get_optional(dev, "disk-led-ctrl", GPIOD_OUT_HIGH);
 	if (IS_ERR(ds->disk_led_ctrl)) {
 		dev_warn(dev, "disk LED enable gpio: %pe\n", ds->disk_led_ctrl);
@@ -1652,6 +1722,14 @@ static const struct dmi_system_id syno_dmi[] = {
 		},
 		.driver_data = (void *)&ds220plus,
 	},
+	{
+		/* BIOS M.215: vendor "Synology Inc.", as on the DS923+ */
+		.matches = {
+			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Synology Inc."),
+			DMI_EXACT_MATCH(DMI_PRODUCT_NAME, "DS916+"),
+		},
+		.driver_data = (void *)&ds916plus,
+	},
 	{ }
 };
 MODULE_DEVICE_TABLE(dmi, syno_dmi);
@@ -1743,5 +1821,5 @@ err_table:
 module_init(syno_init);
 
 MODULE_AUTHOR("Marco Ziliani <508111+rylos@users.noreply.github.com>");
-MODULE_DESCRIPTION("Synology NAS platform (DS923+, DS1522+, DS920+, DS423+, DS918+, DS1019+, DS415+): bays, USB VBUS, fans, RTC/LED devices, microcontroller shutdown");
+MODULE_DESCRIPTION("Synology NAS platform (DS923+, DS1522+, DS920+, DS423+, DS918+, DS1019+, DS415+, DS916+): bays, USB VBUS, fans, RTC/LED devices, microcontroller shutdown");
 MODULE_LICENSE("GPL");

@@ -1,8 +1,8 @@
 #!/bin/bash
 # tests/test-dom.sh DOM.img: synodeb-dom (sync, setup, default, kernel trial, status) against a
-# copy of a DOM image made by make-test-dom.sh (GRUB 2 + ext2, or MODEL=DS415+: GRUB legacy +
-# FAT), after synodeb-setup.sh has left it as DSM does. Runs in a privileged debian:trixie
-# container (loop devices). Exits 1 if any check fails.
+# copy of a DOM image made by make-test-dom.sh (GRUB 2 + ext2, MODEL=DS415+: GRUB legacy +
+# FAT, or MODEL=DS916+: GRUB 2 + FAT), after synodeb-setup.sh has left it as DSM does. Runs in
+# a privileged debian:trixie container (loop devices). Exits 1 if any check fails.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DOM=$(realpath "$1")
@@ -38,6 +38,8 @@ if [ $LEGACY = 1 ]; then
     check "default DEBIAN (2), fallback DEBIAN_OLD (3)" "grep -qx \"default 2\" /tmp/conf && grep -qx \"fallback 3\" /tmp/conf"
 else
     check "GRUB 2 entries" "grep -q \"^menuentry \\\"DEBIAN\\\"\" /tmp/conf && grep -q \"^set default=.2.\" /tmp/conf && grep -q \"^set fallback=.3 1 0.\" /tmp/conf"
+    if [ "$FS" = vfat ]; then R="set root=(hd0,2)"; else R="search --fs-uuid --no-floppy --set=root 45e5b07d-4783-4867-a369-f99c0cd1e610"; fi
+    check "GRUB 2 entries find synoboot2: $R" "[ \"\$(sed -n \"/^### synodeb begin/,/^### synodeb end/p\" /tmp/conf | grep -cxF \"        $R\")\" = 2 ]"
 fi
 check "status" "st DEBIAN 2"
 check "status --json" "$D status --json | python3 -c \"import json,sys; d=json.load(sys.stdin); assert d[\\\"default\\\"]==\\\"DEBIAN\\\" and d[\\\"entries\\\"][-2:]==[\\\"DEBIAN\\\",\\\"DEBIAN_OLD\\\"] and d[\\\"fallback\\\"][0]==\\\"DEBIAN_OLD\\\" and d[\\\"kernels\\\"][\\\"DEBIAN\\\"][\\\"release\\\"]==\\\"6.18.2-2-synodeb\\\" and d[\\\"outdated\\\"] is None, d\""
@@ -59,7 +61,8 @@ if [ $LEGACY = 1 ]; then
     # a hand-written GRUB legacy DEBIAN entry (outside the synodeb block): setup drops it
     mount $SYNODEB_TEST_DOM1 $M && printf "\ntitle DEBIAN\n\troot (hd0,1)\n\tkernel /mine/vmlinuz\n" >> $M/EFI/boot/SynoBootLoader.conf && umount $M
     check "setup drops a hand-written GRUB legacy DEBIAN entry" "$D setup >/dev/null && conf && [ \$(grep -c \"^title DEBIAN\$\" /tmp/conf) = 1 ] && ! grep -q /mine/ /tmp/conf && grep -q \"^title SYNOLOGY_2\" /tmp/conf"
-else
+elif [ "$FS" = ext2 ]; then
+    # a FAT synoboot2 has no known volume id: found by its USB disk, which a loop device has not
     check "present (kernel hooks): synoboot2 found by its volume id" "env -u SYNODEB_TEST_DOM1 -u SYNODEB_TEST_DOM2 $D present"
 fi
 check "present: the DOM given to the tests" "$D present"

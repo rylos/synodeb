@@ -90,6 +90,15 @@ model_profile() { # model (from syno_hw_version)
         LOADER=grub2 P2FS=ext2
         CONSOLE=console=tty0
         ;;
+    DS916+)
+        MODEL=DS916+ PLATFORM=braswell TIER=wip BAYS=4
+        FAT_ID='' FAT_ID_TXT=''
+        EXT_UUID=''
+        P2UUID=''
+        P1_MIN=16000000 P2_MIN=67108864
+        LOADER=grub2 P2FS=vfat
+        CONSOLE='console=tty0 console=ttyS0,115200n8'
+        ;;
     DS918+)
         MODEL=DS918+ PLATFORM=apollolake TIER=wip BAYS=4
         FAT_ID='9c 58 ee 10' FAT_ID_TXT=10EE-589C
@@ -125,7 +134,7 @@ models_of_tier() { # tier
     case "$1" in
     supported) echo 'DS920+ DS923+' ;;
     community) echo DS423+ ;;
-    wip) echo 'DS1019+ DS1522+ DS220+ DS415+ DS918+' ;;
+    wip) echo 'DS1019+ DS1522+ DS220+ DS415+ DS916+ DS918+' ;;
     esac
 }
 ### boards end
@@ -585,9 +594,12 @@ cmd_install() {
             # as SYNOLOGY_2: synoboot2 is (hd0,1); 'vender /vender show' adds sn= and macs=
             printf 'title INSTALLER\n\troot (hd0,1)\n\tvender /vender show\n\tkernel /synodeb/installer.vmlinuz %s\n\tinitrd /synodeb/installer.img\n' "$args"
         else
+            # a FAT synoboot2 has no UUID known in advance: (hd0,2), as in SYNOLOGY_2 (DS916+)
+            root2="search --fs-uuid --no-floppy --set=root $P2UUID"
+            [ "$P2FS" != vfat ] || root2="set root=(hd0,2)"
             cat <<EOT
 menuentry "INSTALLER" {
-        search --fs-uuid --no-floppy --set=root $P2UUID
+        $root2
         vender /vender -s
         linux /synodeb/installer.vmlinuz $args
         initrd /synodeb/installer.img

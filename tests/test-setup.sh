@@ -7,7 +7,9 @@
 #   NET, REPO  --network and --repo of the first install
 #   DOWNLOAD=1 the first install downloads the installer (published release) instead of --local
 #   SYNODEB_TEST_MODEL  the model of the DOM image (default DS923+; DS415+: GRUB legacy, FAT
-#              synoboot2, made by make-test-dom.sh with MODEL=DS415+)
+#              synoboot2; DS916+: GRUB 2, FAT synoboot2; made by make-test-dom.sh with MODEL=)
+#   /other.img (OTHER_DOM= of run-test-setup.sh)  the DOM image of another model with the same
+#              size (DS415+ and DS916+): 'restore' must refuse it
 set -euo pipefail
 W=/work
 export DEBIAN_FRONTEND=noninteractive
@@ -77,7 +79,8 @@ has() { # file in synoboot2:/synodeb (ext2 or FAT)
 }
 LEGACY=0
 mount -o ro "$SYNOBOOT1" $T/b && { grep -q '^default[[:space:]]' $T/b/EFI/boot/SynoBootLoader.conf && LEGACY=1; umount $T/b; }
-echo "== GRUB legacy: $LEGACY"
+P2FS=$(blkid -o value -s TYPE "$SYNOBOOT2")
+echo "== GRUB legacy: $LEGACY, synoboot2: $P2FS"
 
 
 ORIG=$(dom_sha)
@@ -93,6 +96,11 @@ check "installer kernel as installer.vmlinuz" "has installer.vmlinuz && ! has vm
 if [ "$LEGACY" = 1 ]; then
     check "GRUB legacy: INSTALLER entry" "grep -q '^title INSTALLER\$' $T/conf && grep -q '^	kernel /synodeb/installer.vmlinuz ' $T/conf && grep -q '^	initrd /synodeb/installer.img\$' $T/conf && grep -q '^	root (hd0,1)\$' $T/conf"
     check "GRUB legacy: default is INSTALLER (2), fallback unchanged" "grep -qx 'default 2' $T/conf && grep -qx 'fallback 0' $T/conf && ! grep -q -e menuentry -e 'set default' $T/conf"
+fi
+if [ "$LEGACY" = 0 ] && [ "$P2FS" = vfat ]; then
+    check "GRUB 2 with a FAT synoboot2: INSTALLER on (hd0,2)" "grep -A 1 '^menuentry \"INSTALLER\" {\$' $T/conf | grep -qx '        set root=(hd0,2)' && ! grep -q 'search --fs-uuid' $T/conf"
+elif [ "$LEGACY" = 0 ]; then
+    check "GRUB 2 with an ext2 synoboot2: INSTALLER by UUID" "grep -A 1 '^menuentry \"INSTALLER\" {\$' $T/conf | grep -qx '        search --fs-uuid --no-floppy --set=root 45e5b07d-4783-4867-a369-f99c0cd1e610'"
 fi
 if [ -n "${OUT:-}" ]; then cp $T/dom.img /out.img; echo "== DOM saved"; fi
 check "boot dsm" "$S boot dsm && st && grep -q 'SYNOLOGY_2   <- default' $T/st"
@@ -177,6 +185,12 @@ fi
 check "restore refuses the syntax of the other boot loader" "refused $T/loader.img 'not in the syntax'"
 variant noconf -
 check "restore refuses an image without SynoBootLoader.conf" "refused $T/noconf.img 'no EFI/boot/SynoBootLoader.conf'"
+if [ -f /other.img ]; then
+    cp /other.img $T/other.img
+    sha256sum $T/other.img | cut -c1-64 > $T/other.img.sha256
+    check "the DOM image of the other model has the size of this DOM" "[ \$(stat -c %s $T/other.img) = \$(stat -c %s $T/dom.img) ]"
+    check "restore refuses the DOM image of the other model" "refused $T/other.img 'another model (DS'"
+fi
 check "nothing left mounted by the refused restores" "! grep -q synodeb /proc/mounts && [ -z \"\$(ls -d /tmp/synodeb.* 2>/dev/null)\" ]"
 check "restore = original image" "$S restore '$B0' --yes && [ \"\$(dom_sha)\" = $ORIG ]"
 # the check of the image needs nothing from the DOM: no partition table, no file systems

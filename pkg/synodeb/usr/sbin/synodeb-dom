@@ -30,14 +30,14 @@
 # its initramfs runs, without a soft lockup, is not caught: the Synology GRUB has no one-shot
 # boot entry.
 #
-# Two DOM generations: GRUB 2 syntax with synoboot2 in ext2 (DS920+, DS923+ and their
-# relatives, the same volume ids on every unit), and GRUB legacy syntax with synoboot2 in FAT
-# (Avoton: DS415+, volume ids that differ per unit). The partitions are found by those ids,
-# else as partitions 1 and 2 of the DOM (USB f400:f400, as the udev rule); the syntax is read
-# from the configuration itself.
+# Three DOM layouts: GRUB 2 syntax with synoboot2 in ext2 (DS920+, DS923+ and their
+# relatives, the same volume ids on every unit), and synoboot2 in FAT with volume ids of its
+# own, in GRUB legacy syntax (Avoton: DS415+) or GRUB 2 syntax (Braswell: DS916+). The
+# partitions are found by the known ids, else as partitions 1 and 2 of the DOM (USB f400:f400,
+# as the udev rule); the syntax is read from the configuration itself.
 set -eu
 P1=10EE-589C                               # synoboot1, FAT: EFI/boot/SynoBootLoader.conf
-P2=45e5b07d-4783-4867-a369-f99c0cd1e610    # synoboot2, ext2 (FAT on Avoton): DSM kernel + /synodeb
+P2=45e5b07d-4783-4867-a369-f99c0cd1e610    # synoboot2, ext2 (or FAT, other ids): DSM kernel + /synodeb
 LG=0                                       # 1: GRUB legacy syntax (set when synoboot1 is mounted)
 P2FS=ext2                                  # file system of synoboot2 (set when it is mounted)
 M=/run/synodeb-dom
@@ -260,6 +260,16 @@ root_spec() {
     fi
     [ -n "$ROOT" ] || die "root device unknown: set ROOT in $DEFAULTS"
 }
+# GRUB 2: the line of an entry that finds synoboot2. ext2: by its UUID, the same on every
+# unit; FAT: (hd0,2), as in the SYNOLOGY_2 entry of those models (DS916+)
+p2_root() {
+    dev=$(dom_dev 2) || { echo "synodeb-dom: DOM partition synoboot2 not found" >&2; return 1; }
+    case "$(blkid -o value -s TYPE "$dev" 2>/dev/null)" in
+    vfat) echo "set root=(hd0,2)" ;;
+    ext2) echo "search --fs-uuid --no-floppy --set=root $P2" ;;
+    *) echo "synodeb-dom: DOM partition $dev: unexpected file system" >&2; return 1 ;;
+    esac
+}
 # the synodeb block of the conf: DEBIAN and DEBIAN_OLD entries
 #  softlockup_panic=1   a kernel stuck in a soft lockup panics and reboots (panic=30)
 #                       instead of hanging: on a trial boot that is the fallback to DEBIAN_OLD
@@ -284,7 +294,7 @@ EOT
         fi
         cat <<EOT
 menuentry "$title" {
-        search --fs-uuid --no-floppy --set=root ${P2}
+        $P2ROOT
         vender /vender -s
         linux /synodeb/$k $opts synodeb.entry=$title
         initrd /synodeb/$i
@@ -528,6 +538,7 @@ sync)
 setup)
     [ "${2:-}" != --root ] || [ -n "${3:-}" ] || die "usage: synodeb-dom setup [--root SPEC]"
     root_spec "${3:-}"
+    P2ROOT=$(p2_root) || exit 1          # before anything is written
     withmount 1
     [ -f "$CONF" ] || die "$CONF missing"
     [ -n "$(cur_default)" ] || die "unexpected $CONF (no default entry line)"
