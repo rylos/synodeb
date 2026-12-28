@@ -1,7 +1,7 @@
 # synodeb installer: helpers shared by early and finish (busybox sh in the installer)
 
 # The DOM partitions by their volume ids (the same on every DS920+/DS923+), else partitions 1
-# and 2 of the USB disk f400:f400 (Avoton: the ids differ per unit, synoboot2 is FAT)
+# and 2 of the USB disk f400:f400 (Avoton, DS916+: other ids, synoboot2 is FAT)
 DOM_P1=10EE-589C                               # synoboot1, FAT: EFI/boot/SynoBootLoader.conf
 DOM_P2=45e5b07d-4783-4867-a369-f99c0cd1e610    # synoboot2, ext2 or FAT: kernel + initrd
 DOM_MNT=/run/synodeb-dom
@@ -12,7 +12,8 @@ log() { echo "synodeb: $*" >> $LOG; logger -t synodeb -- "$*" 2>/dev/null || tru
 
 # --- front-panel microcontroller (uP), 9600 8N1: on r1000 (DS923+) the UART at MMIO
 # 0xFEDCA000, on geminilake (DS920+) LPSS UART 0, PCI 00:18.0 (8086:31bc), on apollolake
-# (DS918+, DS1019+) LPSS UART 1, PCI 00:18.1 (8086:5abe), on avoton (DS415+) ttyS1,
+# (DS918+, DS1019+) LPSS UART 1, PCI 00:18.1 (8086:5abe), on braswell (DS916+) LPSS UART 2,
+# PCI 00:1e.4 (8086:228c), on avoton (DS415+) ttyS1,
 # I/O 0x2f8 (MohonPeak board: by its DMI name, or by its Avoton host bridge 8086:1f0c when the
 # boot loader leaves the kernel without DMI) ---
 up_dev() {
@@ -24,7 +25,7 @@ up_dev() {
     for t in /sys/class/tty/ttyS*; do
         b=$(tr a-f A-F < "$t/iomem_base" 2>/dev/null)
         [ "$b" = 0XFEDCA000 ] && { echo "/dev/${t##*/}"; return 0; }
-        for f in 0000:00:18.0:0x31bc 0000:00:18.1:0x5abe; do
+        for f in 0000:00:18.0:0x31bc 0000:00:18.1:0x5abe 0000:00:1e.4:0x228c; do
             case "$(readlink -f "$t/device" 2>/dev/null)" in
             */${f%:*}/*)
                 [ "$(cat /sys/bus/pci/devices/${f%:*}/vendor /sys/bus/pci/devices/${f%:*}/device 2>/dev/null | tr '\n' :)" = "0x8086:${f##*:}:" ] &&

@@ -46,15 +46,15 @@ under Linux.
 synodeb boots from the internal USB boot flash (the DOM) through Synology's own boot loader: it
 adds two entries to its configuration and copies the Debian kernel and initrd next to DSM's.
 The layout differs between generations, so a new model needs, besides the report, the file
-listing below. Two generations are known:
+listing below. Three layouts are known:
 
-| | DS920+, DS923+, DS423+, DS1522+, DS918+, DS1019+ | Avoton (DS415+, DS2415+) |
-|---|---|---|
-| partitions | GPT or MBR, synoboot1 FAT, synoboot2 ext2 | MBR from sector 63, both FAT |
-| volume ids | the same on every unit (`DOM_FAT_ID`, `DOM_EXT_UUID`) | different per unit: left empty, checked by structure |
-| `SynoBootLoader.conf` | GRUB 2 syntax (`menuentry`, `set default='N'`): `DOM_LOADER="grub2"` | GRUB legacy syntax (`title`, `root (hd0,1)`, `kernel`, `default N`): `DOM_LOADER="grub-legacy"` |
+| | DS920+, DS923+, DS423+, DS1522+, DS918+, DS1019+ | Avoton (DS415+, DS2415+) | Braswell (DS916+) |
+|---|---|---|---|
+| partitions | GPT or MBR, synoboot1 FAT, synoboot2 ext2 | MBR from sector 63, both FAT | as Avoton |
+| volume ids | the same on every unit (`DOM_FAT_ID`, `DOM_EXT_UUID`) | different per unit: left empty, checked by structure | not those of the other GRUB 2 models; read on one unit only, whether they differ per unit is not known: left empty, checked by structure |
+| `SynoBootLoader.conf` | GRUB 2 syntax (`menuentry`, `set default='N'`): `DOM_LOADER="grub2"` | GRUB legacy syntax (`title`, `root (hd0,1)`, `kernel`, `default N`): `DOM_LOADER="grub-legacy"` | GRUB 2 syntax, partitions as `(hd0,N)`: `DOM_LOADER="grub2"` |
 
-A layout that fits neither needs changes to `synodeb-setup.sh`, `synodeb-dom`, the kernel
+A layout that fits none of them needs changes to `synodeb-setup.sh`, `synodeb-dom`, the kernel
 trial in the initramfs and the installer: say so in the report.
 
 

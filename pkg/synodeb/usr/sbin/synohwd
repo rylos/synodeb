@@ -1,10 +1,10 @@
 #!/usr/bin/python3 -I
-"""synohwd — Synology NAS hardware daemon for Debian (DS920+, DS923+, DS423+, DS220+, DS918+; DS1522+, DS415+, DS1019+ wip).
+"""synohwd — Synology NAS hardware daemon for Debian (DS920+, DS923+, DS423+, DS220+, DS918+; DS1522+, DS415+, DS1019+, DS916+ wip).
 
 Takes over the hardware management DSM does, using the front-panel microcontroller
 (uP: on the DS923+ the AMD UART at MMIO 0xFEDCA000, AMDI0020:01; on the DS920+ LPSS
-UART 0, PCI 00:18.0; on the DS918+ and DS1019+ LPSS UART 1, PCI 00:18.1; /dev/synology-up from the
-udev rules) and the drivers of the
+UART 0, PCI 00:18.0; on the DS918+ and DS1019+ LPSS UART 1, PCI 00:18.1; on the DS916+
+LPSS UART 2, PCI 00:1e.4; /dev/synology-up from the udev rules) and the drivers of the
 synodeb kernel (synology_nas, leds-atmega1608 or leds-synology-lp3943, rtc-s35390a).
 
 uP protocol (9600 8N1, ASCII):
@@ -228,6 +228,22 @@ MODEL_FAN_TABLES = {
             "nic": FAN_TABLES["low"]["nic"], "nic_shutdown": FAN_TABLES["low"]["nic_shutdown"],
         },
     },
+    # DS916+, as DSM does on this model: DUAL_MODE_HIGH/LOW, the same CPU curve in both; no M.2 and
+    # no NIC sensor, "nvme" and "nic" as for the DS415+
+    "DS916+": {
+        "high": {
+            "disk": [(0, 20), (37, 30), (41, 40), (48, 70), (53, 99)], "disk_shutdown": 61,
+            "nvme": FAN_TABLES["high"]["nvme"], "nvme_shutdown": FAN_TABLES["high"]["nvme_shutdown"],
+            "cpu": [(0, 20), (65, 40), (70, 99)], "cpu_shutdown": 90,
+            "nic": FAN_TABLES["high"]["nic"], "nic_shutdown": FAN_TABLES["high"]["nic_shutdown"],
+        },
+        "low": {
+            "disk": [(0, 20), (42, 30), (46, 40), (53, 70), (58, 99)], "disk_shutdown": 61,
+            "nvme": FAN_TABLES["low"]["nvme"], "nvme_shutdown": FAN_TABLES["low"]["nvme_shutdown"],
+            "cpu": [(0, 20), (65, 40), (70, 99)], "cpu_shutdown": 90,
+            "nic": FAN_TABLES["low"]["nic"], "nic_shutdown": FAN_TABLES["low"]["nic_shutdown"],
+        },
+    },
 }
 
 # Bay -> (PCI function of the SATA controller, port index), per model (DMI product name).
@@ -257,6 +273,9 @@ MODEL_BAYS = {
     # bays 1-2 on the SoC SATA 00:18.0 (6 Gbps), bays 3-4 on ports 0, 1 of 00:17.0 (3 Gbps);
     # measured under DSM (#16). The SiI3132 behind 00:01.0 is not a bay
     "DS415+": {1: ("00:18.0", 0), 2: ("00:18.0", 1), 3: ("00:17.0", 0), 4: ("00:17.0", 1)},
+    # bays 1-2 on Marvell 88SE9215 ports 0, 1 (behind 00:1c.2; port 2 is the eSATA), bays 3-4
+    # on the SoC SATA 00:13.0 (DSM's sata_remap; checked with a disk in each bay, #30)
+    "DS916+": {1: ("00:1c.2", 0), 2: ("00:1c.2", 1), 3: ("00:13.0", 0), 4: ("00:13.0", 1)},
 }
 # Fans with a tachometer, per model (the kernel publishes fan1 [and fan2]). Models not listed: 2.
 # DS220+: one fan; a second one read as missing would count as a fan failure every cycle.
@@ -277,8 +296,9 @@ MODEL_M2 = {
 }
 # The RTC that powers the NAS on (its wakealarm is the scheduled power-on): the S-35390A
 # (I2C client at 0x30) unless listed here by the name of its driver. DS415+: the CMOS RTC,
-# whose alarm wakes the board through ACPI.
-MODEL_WAKE_RTC = {"DS415+": "rtc_cmos"}
+# whose alarm wakes the board through ACPI. DS916+: the CMOS RTC is the only one under DSM
+# (its wake alarm is not checked yet).
+MODEL_WAKE_RTC = {"DS415+": "rtc_cmos", "DS916+": "rtc_cmos"}
 DMI_PRODUCT = "/sys/class/dmi/id/product_name"
 BOARD = "/usr/lib/synodeb/board"
 # Front-panel LED dimmer, per model, as DSM does: its I2C bus (by the name
@@ -305,6 +325,9 @@ MODEL_LED_DIMMER = {
                 "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
     # DS220+: as DSM does on this model (SMBus I801), the DS918+ values
     "DS220+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
+               "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
+    # DS916+: as DSM does on this model (SMBus I801), the DS918+ values
+    "DS916+": {"bus_of": "SMBus I801 adapter", "addr": 0x2E, "reg": 0x00,
                "levels": (0x7D, 0x4C, 0x46, 0x40), "default": 3},
 }
 

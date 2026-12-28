@@ -90,6 +90,15 @@ model_profile() { # model (from syno_hw_version)
         LOADER=grub2 P2FS=ext2
         CONSOLE=console=tty0
         ;;
+    DS916+)
+        MODEL=DS916+ PLATFORM=braswell TIER=wip BAYS=4
+        FAT_ID='' FAT_ID_TXT=''
+        EXT_UUID=''
+        P2UUID=''
+        P1_MIN=16000000 P2_MIN=67108864
+        LOADER=grub2 P2FS=vfat
+        CONSOLE='console=tty0 console=ttyS0,115200n8'
+        ;;
     DS918+)
         MODEL=DS918+ PLATFORM=apollolake TIER=community BAYS=4
         FAT_ID='9c 58 ee 10' FAT_ID_TXT=10EE-589C
@@ -125,7 +134,7 @@ models_of_tier() { # tier
     case "$1" in
     supported) echo 'DS920+ DS923+' ;;
     community) echo 'DS220+ DS423+ DS918+' ;;
-    wip) echo 'DS1019+ DS1522+ DS415+' ;;
+    wip) echo 'DS1019+ DS1522+ DS415+ DS916+' ;;
     esac
 }
 ### boards end
@@ -257,6 +266,19 @@ workdir() {
     avail=$(df -Pk "$T" | awk 'NR == 2 { print $4 }')
     [ "$avail" -ge 250000 ] || die "not enough space in ${TMPDIR:-/tmp} ($avail KB, 250 MB needed): set TMPDIR to a folder on a volume"
 }
+# FAT image $1 is clean (or fsck.vfat is not there, as under DSM). The factory partitions of the
+# DS916+ have an empty volume label, which dosfstools 4.2 counts as an error: this remark alone is
+# accepted, anything else fsck.vfat reports is not. No terminal input for fsck.vfat, it drops what
+# is already typed there.
+fat_ok() {
+    command -v fsck.vfat >/dev/null 2>&1 || return 0
+    remarks=$(LC_ALL=C fsck.vfat -n "$1" 2>&1 < /dev/null) && return 0
+    [ $? = 1 ] || return 1
+    remarks=$(printf '%s\n' "$remarks" | sed -e '/^fsck\.fat /d' -e '/^$/d' \
+        -e '/^Leaving filesystem unchanged\.$/d' -e '/: [0-9]* files, [0-9]*\/[0-9]* clusters$/d')
+    [ "$remarks" = "Label '' stored in boot sector is not valid.
+  Auto-removing label from boot sector." ]
+}
 # copy partition $1 to $T/<name>.img and mount the copy on $2 (fstype $3). The partition is
 # read twice; without a DOM backup of this run the second read is kept as <name>.img.orig, to
 # write it back if writing the partition fails.
@@ -275,14 +297,22 @@ grab() {
         die "reading $1 twice gave different data: the DOM may be failing, stopping"
     mount -t "$3" -o loop "$img" "$2" || die "mounting the copy of $1 failed"
 }
-# unmount $2, check the filesystem of the copy, write it to partition $1 and read it back
-put() {
+# unmount $2 and check the filesystem of the changed copy of partition $1 (fstype $3). Before the
+# first write when both partitions change, so that a refused copy leaves the whole DOM alone.
+seal() {
     img=$T/$(basename "$1").img
     sync; umount "$2" || die "unmounting the copy of $1 failed"
     case "$3" in
     ext2) if command -v e2fsck >/dev/null 2>&1; then e2fsck -fn "$img" >/dev/null 2>&1 || die "the modified copy of $1 does not pass e2fsck: DOM unchanged"; fi ;;
-    vfat) if command -v fsck.vfat >/dev/null 2>&1; then fsck.vfat -n "$img" >/dev/null 2>&1 || die "the modified copy of $1 does not pass fsck.vfat: DOM unchanged"; fi ;;
+    vfat) fat_ok "$img" || die "the modified copy of $1 does not pass fsck.vfat: DOM unchanged" ;;
     esac
+    : > "$img.sealed"
+}
+# write the copy to partition $1 (after seal, done here if it was not) and read it back
+put() {
+    img=$T/$(basename "$1").img
+    [ -f "$img.sealed" ] || seal "$@"
+    rm -f "$img.sealed"
     [ "$(size_of "$img")" = "$(size_of "$1")" ] || die "size of the copy of $1 changed: DOM unchanged"
     [ "$(rd_sha "$1")" = "$(cat "$img.sha")" ] ||
         die "$1 changed since it was read (is another program writing the DOM?): DOM unchanged"
@@ -585,9 +615,12 @@ cmd_install() {
             # as SYNOLOGY_2: synoboot2 is (hd0,1); 'vender /vender show' adds sn= and macs=
             printf 'title INSTALLER\n\troot (hd0,1)\n\tvender /vender show\n\tkernel /synodeb/installer.vmlinuz %s\n\tinitrd /synodeb/installer.img\n' "$args"
         else
+            # a FAT synoboot2 has no UUID known in advance: (hd0,2), as in SYNOLOGY_2 (DS916+)
+            root2="search --fs-uuid --no-floppy --set=root $P2UUID"
+            [ "$P2FS" != vfat ] || root2="set root=(hd0,2)"
             cat <<EOT
 menuentry "INSTALLER" {
-        search --fs-uuid --no-floppy --set=root $P2UUID
+        $root2
         vender /vender -s
         linux /synodeb/installer.vmlinuz $args
         initrd /synodeb/installer.img
@@ -608,6 +641,8 @@ EOT
     say ""
     say "Writing the DOM: this takes a minute or two, the DOM is slow flash."
     say "Do not power off the NAS. Ctrl-C is ignored until the DOM is written."
+    seal "$P2" "$T/m2" "$P2FS"
+    seal "$P1" "$T/m1" vfat
     critical
     put "$P2" "$T/m2" "$P2FS"
     put "$P1" "$T/m1" vfat
@@ -723,6 +758,8 @@ cmd_uninstall() {
     grab "$P2" "$T/m2" "$P2FS"
     rm -rf "$T/m2/synodeb"
     critical
+    seal "$P1" "$T/m1" vfat
+    seal "$P2" "$T/m2" "$P2FS"
     put "$P1" "$T/m1" vfat
     put "$P2" "$T/m2" "$P2FS"
     uncritical
@@ -761,6 +798,30 @@ img_p1_off() {
     lba=$(( 0x$d$c$b$a ))
     [ "$lba" = 0 ] || echo $(( lba * 512 ))
 }
+# refuse a DOM image of another model or boot loader. Images of different models can have the
+# same size, partitions and FAT volume id, and the .sha256 next to an image only tells that it
+# is not damaged: the SynoBootLoader.conf inside the image names its model. Only the image is
+# checked, so a damaged partition table or file system on the DOM does not prevent a restore.
+check_image() { # image, byte offset of its partition 1
+    T=$(mktemp -d "${TMPDIR:-/tmp}/synodeb.XXXXXX")
+    traps                       # also inside the subshells of the menu
+    mkdir "$T/m1"
+    mount -t vfat -o "ro,loop,offset=$2" "$1" "$T/m1" ||
+        die "the boot partition in $1 cannot be read: nothing written"
+    c=$T/m1/$CONF_REL
+    [ -f "$c" ] || die "$1 is not a DOM backup (no $CONF_REL in it): nothing written"
+    # every model named in the file, comments excluded: exactly this one
+    m=$(awk '{ sub(/\r$/, "") }
+        !/^[ \t]*#/ { for (i = 1; i <= NF; i++) if (index($i, "syno_hw_version=") == 1) {
+            v = substr($i, 17); if (!(v in seen)) { seen[v] = 1; s = s (n++ ? ", " : "") v } } }
+        END { print s }' "$c")
+    [ "$m" = "$MODEL" ] ||
+        die "$1 is a DOM backup of another model (${m:-no model in it}), this NAS is a $MODEL: nothing written"
+    [ -n "$(cur_default "$c")" ] && [ -n "$(entry "$c" SYNOLOGY_2)" ] ||
+        die "$1: its $CONF_REL is not in the syntax of the $MODEL boot loader ($LOADER): nothing written"
+    umount "$T/m1" || die "unmounting $1 failed: nothing written"
+    cleanup
+}
 cmd_restore() {
     preflight_dom                       # not preflight: the DOM may be damaged
     f=${1:-}
@@ -778,6 +839,7 @@ cmd_restore() {
     if [ -f "$f.sha256" ]; then
         [ "$(sha "$f")" = "$(cat "$f.sha256")" ] || die "$f does not match $f.sha256: damaged backup"
     fi
+    check_image "$f" "$off"
     say "This writes $f back to the whole DOM ($DOM)."
     [ "$(ask "Continue? (yes/no)" no)" = yes ] || [ "$YES" = 1 ] || die "nothing written"
     critical

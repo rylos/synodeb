@@ -134,7 +134,7 @@ Runs on DSM, as root. Without arguments it shows a menu; every entry is also a c
 | `boot dsm` | makes DSM the default boot entry |
 | `status` | shows the boot entries, the default one and the files of synodeb on the DOM |
 | `cancel` | removes the installer from the DOM; DSM boots (an installed Debian stays: `boot debian` makes it the default again) |
-| `restore FILE` | writes a DOM backup back, byte for byte, and verifies it; works on a damaged DOM too |
+| `restore FILE` | writes a DOM backup back, byte for byte, and verifies it; works on a damaged DOM too. An image of another model is refused |
 | `uninstall` | advanced: removes everything synodeb put on the DOM (boot entries, kernels, installer, markers) and puts the original Synology boot configuration back |
 
 Options of `install` (they can come before or after the command):

@@ -65,8 +65,6 @@ def load(path):
         sys.exit(f"{path}: an ext2 synoboot2 needs DOM_EXT_UUID (the GRUB 2 entries find it by it)")
     if board["DOM_P2_FS"] == "vfat" and board["DOM_EXT_UUID"]:
         sys.exit(f"{path}: DOM_EXT_UUID given for a FAT synoboot2")
-    if board["DOM_LOADER"] == "grub2" and board["DOM_P2_FS"] != "ext2":
-        sys.exit(f"{path}: the GRUB 2 entries are written for an ext2 synoboot2 only")
     if board.get("PCI_DEVICE") and not re.fullmatch(r"[0-9a-f]{4}:[0-9a-f]{4}( [0-9a-f]{4}:[0-9a-f]{4})*",
                                                     board["PCI_DEVICE"]):
         sys.exit(f"{path}: PCI_DEVICE is not a list of vendor:device (lowercase hex, one space apart)")

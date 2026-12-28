@@ -40,6 +40,7 @@ This project is not affiliated with, endorsed or supported by Synology Inc. "Syn
 | DS415+ | Intel Atom C2538 | work in progress: installed by a user, last checks open |
 | DS220+ | Intel Celeron J4025 | community: tested on the hardware by a user (installer not tried yet) |
 | DS1019+ | Intel Celeron J3455 | work in progress: not tried on a unit yet |
+| DS916+ | Intel Pentium N3710 | work in progress: runs on a user's unit, last checks open |
 
 `synodeb-setup.sh` refuses a model that is work in progress unless you add `--experimental`: only
 do that if you can recover the NAS and want to help with testing. The DS720+ and DS1621+ are being
@@ -142,7 +143,8 @@ warns once about the certificate). Problems with rynas go to
 - Hardware notes per platform: [r1000](platforms/r1000/README.md) (DS923+, DS1522+),
   [geminilake](platforms/geminilake/README.md) (DS920+, DS423+, DS220+),
   [apollolake](platforms/apollolake/README.md) (DS918+, DS1019+),
-  [avoton](platforms/avoton/README.md) (DS415+)
+  [avoton](platforms/avoton/README.md) (DS415+),
+  [braswell](platforms/braswell/README.md) (DS916+)
 
 ## Known limitations
 

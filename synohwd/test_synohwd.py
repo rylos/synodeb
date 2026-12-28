@@ -570,9 +570,28 @@ with tempfile.TemporaryDirectory() as d:
     check("model_name known DMI name", m.model_name("DS920+", board), "DS920+")
     check("model_name no board helper", m.model_name("MohonPeak", f"{d}/none"), "MohonPeak")
 
+# DS916+: bays 1-2 on the Marvell 88SE9215 behind 00:1c.2, bays 3-4 on the SoC SATA; paths and
+# disk order as under DSM (disk 1 is ata3); a disk on the eSATA port (ata5) is not a bay
+with tempfile.TemporaryDirectory() as d:
+    soc = f"{d}/devices/pci0000:00/0000:00:13.0"
+    mv = f"{d}/devices/pci0000:00/0000:00:1c.2/0000:03:00.0"
+    for c, ports in ((soc, (1, 2)), (mv, (3, 4, 5, 6))):
+        for n in ports:
+            os.makedirs(f"{c}/ata{n}/host{n}/target{n}:0:0/{n}:0:0:0")
+    os.makedirs(f"{d}/block")
+    for dev, c, n in (("sda", mv, 3), ("sdb", mv, 4), ("sdc", soc, 1), ("sdd", soc, 2), ("sde", mv, 5)):
+        os.makedirs(f"{d}/block/{dev}")
+        os.symlink(f"{c}/ata{n}/host{n}/target{n}:0:0/{n}:0:0:0", f"{d}/block/{dev}/device")
+    saved_blk, saved, m.SYS_BLOCK, m.BAYS = m.SYS_BLOCK, m.BAYS, f"{d}/block", m.model_bays("DS916+")
+    check("bay_disks DS916+", m.bay_disks(),
+          {1: ("sda", 3), 2: ("sdb", 4), 3: ("sdc", 1), 4: ("sdd", 2)})
+    m.SYS_BLOCK, m.BAYS = saved_blk, saved
+
 # --- fan curves per model ---
 check("fan tables DS923+", m.model_fan_tables("DS923+") is m.MODEL_FAN_TABLES.get("DS923+", m.model_fan_tables("x")), True)
 check("fan tables DS920+ low disk", m.model_fan_tables("DS920+")["low"]["disk"][0], (0, 20))
+check("fan tables DS916+ cpu", (m.model_fan_tables("DS916+")["low"]["cpu"], m.model_fan_tables("DS916+")["low"]["cpu_shutdown"]),
+      ([(0, 20), (65, 40), (70, 99)], 90))
 check("fan tables DS1522+ high cpu shutdown", m.model_fan_tables("DS1522+")["high"]["cpu_shutdown"], 95)
 check("m2 DS1522+ ports", m.MODEL_M2["DS1522+"], {1: "00:01.2", 2: "00:01.3"})
 check("ds1522 dimmer levels", m.MODEL_LED_DIMMER["DS1522+"]["levels"], (0x7D, 0x4C, 0x41, 0x30))

@@ -7,7 +7,9 @@
 #   NET, REPO  --network and --repo of the first install
 #   DOWNLOAD=1 the first install downloads the installer (published release) instead of --local
 #   SYNODEB_TEST_MODEL  the model of the DOM image (default DS923+; DS415+: GRUB legacy, FAT
-#              synoboot2, made by make-test-dom.sh with MODEL=DS415+)
+#              synoboot2; DS916+: GRUB 2, FAT synoboot2; made by make-test-dom.sh with MODEL=)
+#   /other.img (OTHER_DOM= of run-test-setup.sh)  the DOM image of another model with the same
+#              size (DS415+ and DS916+): 'restore' must refuse it
 set -euo pipefail
 W=/work
 export DEBIAN_FRONTEND=noninteractive
@@ -77,7 +79,8 @@ has() { # file in synoboot2:/synodeb (ext2 or FAT)
 }
 LEGACY=0
 mount -o ro "$SYNOBOOT1" $T/b && { grep -q '^default[[:space:]]' $T/b/EFI/boot/SynoBootLoader.conf && LEGACY=1; umount $T/b; }
-echo "== GRUB legacy: $LEGACY"
+P2FS=$(blkid -o value -s TYPE "$SYNOBOOT2")
+echo "== GRUB legacy: $LEGACY, synoboot2: $P2FS"
 
 
 ORIG=$(dom_sha)
@@ -93,6 +96,11 @@ check "installer kernel as installer.vmlinuz" "has installer.vmlinuz && ! has vm
 if [ "$LEGACY" = 1 ]; then
     check "GRUB legacy: INSTALLER entry" "grep -q '^title INSTALLER\$' $T/conf && grep -q '^	kernel /synodeb/installer.vmlinuz ' $T/conf && grep -q '^	initrd /synodeb/installer.img\$' $T/conf && grep -q '^	root (hd0,1)\$' $T/conf"
     check "GRUB legacy: default is INSTALLER (2), fallback unchanged" "grep -qx 'default 2' $T/conf && grep -qx 'fallback 0' $T/conf && ! grep -q -e menuentry -e 'set default' $T/conf"
+fi
+if [ "$LEGACY" = 0 ] && [ "$P2FS" = vfat ]; then
+    check "GRUB 2 with a FAT synoboot2: INSTALLER on (hd0,2)" "grep -A 1 '^menuentry \"INSTALLER\" {\$' $T/conf | grep -qx '        set root=(hd0,2)' && ! grep -q 'search --fs-uuid' $T/conf"
+elif [ "$LEGACY" = 0 ]; then
+    check "GRUB 2 with an ext2 synoboot2: INSTALLER by UUID" "grep -A 1 '^menuentry \"INSTALLER\" {\$' $T/conf | grep -qx '        search --fs-uuid --no-floppy --set=root 45e5b07d-4783-4867-a369-f99c0cd1e610'"
 fi
 if [ -n "${OUT:-}" ]; then cp $T/dom.img /out.img; echo "== DOM saved"; fi
 check "boot dsm" "$S boot dsm && st && grep -q 'SYNOLOGY_2   <- default' $T/st"
@@ -121,7 +129,15 @@ check "unknown argument refused" "! $S status extra 2>/dev/null"
 check "DOM unchanged by refused commands" "[ \"\$(dom_sha)\" = $before ]"
 
 # --- an installed Debian stays when the installer is added again
-fake_debian 12 11 12 11
+# DEBIAN_OLD takes the room the installer needs, however much is free on this image
+fake_debian 12 11
+inst=38
+[ ! -f "$INST/installer.img" ] || inst=$((($(stat -c %s "$INST/vmlinuz") + $(stat -c %s "$INST/installer.img")) >> 20))
+mount -o ro "$SYNOBOOT2" $T/b
+old=$(($(df -Pm $T/b | awk 'NR == 2 { print $4 }') - inst + 4))
+umount $T/b
+[ $old -ge 23 ] || old=23
+fake_debian 12 11 $((old / 2)) $((old - old / 2))
 check "boot debian with Debian" "$S boot debian >/dev/null && st && grep -q 'DEBIAN   <- default' $T/st"
 check "install next to Debian" "$S install --yes --network dhcp ${LOCAL[*]+${LOCAL[*]}} > $T/i2.out"
 check "DEBIAN_OLD files dropped for room" "grep -q 'DEBIAN_OLD) is removed' $T/i2.out && ! has vmlinuz.old"
@@ -144,10 +160,84 @@ head -c 1048576 "$B0" > $T/short.img
 check "restore refuses an image of another size" "! $S restore --yes $T/short.img 2>/dev/null"
 head -c "$(stat -c %s "$B0")" /dev/zero > $T/zero.img
 check "restore refuses an image that is not a DOM" "! $S restore --yes $T/zero.img 2>/dev/null"
+# images of another model or boot loader: refused before anything is written, also with --yes and
+# a checksum that matches. Made from the backup, so size, partitions and FAT volume id are right
+MODEL=${SYNODEB_TEST_MODEL:-DS923+}
+variant() { # name sed-script: the backup with a changed SynoBootLoader.conf ('-': without it)
+    v=$T/$1.img
+    cp "$B0" "$v"
+    mount -o "loop,offset=$((s1 * 512))" "$v" $T/b
+    c=$T/b/EFI/boot/SynoBootLoader.conf
+    if [ "$2" = - ]; then rm $c; else sed "$2" $c > $T/variant.conf; cp $T/variant.conf $c; fi
+    umount $T/b
+    sha256sum "$v" | cut -c1-64 > "$v.sha256"
+}
+refused() { # image message: restore --yes stops with this message, the DOM is unchanged
+    r0=$(dom_sha)
+    ! $S restore --yes "$1" > $T/refused.out 2>&1 && grep -q -e "$2" $T/refused.out &&
+        ! grep -q 'This writes' $T/refused.out && [ "$(dom_sha)" = "$r0" ]
+}
+variant model "s/syno_hw_version=[^ ]*/syno_hw_version=DS999+/"
+check "restore refuses an image of another model" "refused $T/model.img 'another model (DS999+)'"
+variant suffix "s/syno_hw_version=[^ ]*/&x/"
+check "restore refuses a model name that only starts like this one" "refused $T/suffix.img 'another model (${MODEL}x)'"
+variant mixed "1,/syno_hw_version=/s/syno_hw_version=[^ ]*/syno_hw_version=DS999+/"
+check "restore refuses an image that names two models" "refused $T/mixed.img 'another model (DS999+, $MODEL)'"
+variant nomodel "s/syno_hw_version=[^ ]*//"
+check "restore refuses an image that names no model" "refused $T/nomodel.img 'no model in it'"
+if [ "$LEGACY" = 1 ]; then
+    variant loader "s/^default 1/set default='1'/; s/^title \(.*\)/menuentry \"\1\" {/"
+else
+    variant loader "s/^set default='1'/default 1/; s/^menuentry \"\(.*\)\" {/title \1/"
+fi
+check "restore refuses the syntax of the other boot loader" "refused $T/loader.img 'not in the syntax'"
+variant noconf -
+check "restore refuses an image without SynoBootLoader.conf" "refused $T/noconf.img 'no EFI/boot/SynoBootLoader.conf'"
+if [ -f /other.img ]; then
+    cp /other.img $T/other.img
+    sha256sum $T/other.img | cut -c1-64 > $T/other.img.sha256
+    check "the DOM image of the other model has the size of this DOM" "[ \$(stat -c %s $T/other.img) = \$(stat -c %s $T/dom.img) ]"
+    check "restore refuses the DOM image of the other model" "refused $T/other.img 'another model (DS'"
+fi
+check "nothing left mounted by the refused restores" "! grep -q synodeb /proc/mounts && [ -z \"\$(ls -d /tmp/synodeb.* 2>/dev/null)\" ]"
 check "restore = original image" "$S restore '$B0' --yes && [ \"\$(dom_sha)\" = $ORIG ]"
+# the check of the image needs nothing from the DOM: no partition table, no file systems
+dd if=$T/zero.img of="$SYNOBOOT" bs=1M conv=fsync 2>/dev/null
+check "the DOM is erased" "[ \"\$(dom_sha)\" = \"\$(sha256sum < $T/zero.img | cut -c1-64)\" ]"
+check "restore refuses another model on an erased DOM" "refused $T/model.img 'another model (DS999+)'"
+check "restore on an erased DOM = original image" "$S restore '$B0' --yes && [ \"\$(dom_sha)\" = $ORIG ]"
+rm -f "$B0.sha256"
+check "restore of an image without .sha256" "$S restore '$B0' --yes && [ \"\$(dom_sha)\" = $ORIG ]"
+
+# --- the check of a changed FAT partition: the empty label of the DS916+ passes, damage does not
+eval "$(sed -n '/^fat_ok() {/,/^}/p' $W/synodeb-setup.sh)"
+u16() { od -An -tu2 -j"$2" -N2 "$1" | tr -d ' '; }
+damage() { # the second FAT of $1 no longer matches the first one, in a sector no new file changes
+    printf '\377\377\377\377' | dd of="$1" bs=1 seek=$((($(u16 "$1" 14) + $(u16 "$1" 22) * 7 / 4) * 512)) conv=notrunc,fsync status=none
+}
+empty_label() { printf '%11s' '' | dd of="$1" bs=1 seek=43 conv=notrunc status=none; }
+truncate -s 16M $T/fat.img && mkfs.vfat -F 16 $T/fat.img >/dev/null
+check "FAT check: clean partition" "fat_ok $T/fat.img"
+cp $T/fat.img $T/fat2.img && empty_label $T/fat2.img
+check "FAT check: empty label" "fat_ok $T/fat2.img"
+damage $T/fat.img; damage $T/fat2.img
+check "FAT check: damage refused" "! fat_ok $T/fat.img"
+check "FAT check: damage and empty label refused" "! fat_ok $T/fat2.img"
+mkdir -p $T/stub
+for r in 1 8; do
+    printf '#!/bin/sh\nexit %s\n' $r > $T/stub/fsck.vfat; chmod +x $T/stub/fsck.vfat
+    check "FAT check: fsck.vfat fails with $r and says nothing, refused" "! (PATH=$T/stub:\$PATH; fat_ok $T/fat.img)"
+done
+damage "$SYNOBOOT1"; blockdev --flushbufs "$SYNOBOOT" "$SYNOBOOT1"
+before=$(dom_sha)
+check "install refused on a damaged synoboot1, nothing written" "! $S install --yes ${LOCAL[*]+${LOCAL[*]}} > $T/i4.out 2>&1 && grep -q 'does not pass fsck.vfat' $T/i4.out && ! grep -q 'writing ' $T/i4.out && [ \"\$(dom_sha)\" = $before ]"
+check "restore after the damage" "$S restore '$B0' --yes && [ \"\$(dom_sha)\" = $ORIG ]"
 
 # --- menu: stays after a failed action
 check "menu stays after a failed action" "printf '2\n4\nq\n' | script -qc 'bash $W/synodeb-setup.sh' /dev/null > $T/menu.out 2>&1; grep -q 'not completed' $T/menu.out && grep -q 'Boot entries on the DOM' $T/menu.out"
+
+before=$(dom_sha)
+check "menu: restore of another model refused, the menu stays" "printf '6\n$T/model.img\n4\nq\n' | script -qc 'bash $W/synodeb-setup.sh' /dev/null > $T/menu2.out 2>&1; grep -q 'another model (DS999+)' $T/menu2.out && grep -q 'not completed' $T/menu2.out && grep -q 'Boot entries on the DOM' $T/menu2.out && [ \"\$(dom_sha)\" = $before ]"
 
 # terminal captures for the README
 if [ -n "${CAPTURE:-}" ]; then
