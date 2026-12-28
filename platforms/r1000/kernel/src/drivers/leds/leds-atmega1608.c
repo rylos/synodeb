@@ -13,9 +13,9 @@
  *                 reg = 6 + led / 4, shift = 2 * (led % 4)
  *                 0 = off, 1 = on, 2 = PWM A, 3 = PWM B
  *
- * DS923+ wiring (model.dtb): led 2n = bay n+1 green, led 2n+1 = bay n+1 orange.
- * The DS1522+ is wired the same way, with a fifth bay on leds 8 and 9 (model.dtb
- * syno_led8/9, mode register 0x08).
+ * DS923+ wiring (as DSM uses it): led 2n = bay n+1 green, led 2n+1 = bay n+1 orange.
+ * The DS1522+ is wired the same way, with a fifth bay on leds 8 and 9 (mode
+ * register 0x08).
  *
  * Brightness: 0 = off and 255 = on are per LED; every value in between uses
  * PWM channel A, which all LEDs share. Writing an intermediate value to one

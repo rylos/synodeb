@@ -6,7 +6,7 @@
  * The BIOS describes the LP3943 in ACPI as "LED3943" (on the SMBus of the
  * DS920+, address 0x60). Its 16 open-drain outputs each sink one LED; the
  * mode of output n is 2 bits in register LS0 + n / 4 (00 off, 01 on, 10/11
- * blink at PWM0/PWM1). The wiring is the one of DSM's model.dtb: output 2n is
+ * blink at PWM0/PWM1). The wiring, as DSM uses it: output 2n is
  * the green LED of bay n + 1, output 2n + 1 its orange LED.
  *
  * Without an ACPI description (DS415+: LP3943 at 0x60 on the SMBus of the
@@ -97,7 +97,7 @@ static int lp3943_probe(struct i2c_client *client)
 	struct device *dev = &client->dev;
 	struct lp3943 *chip;
 	/*
-	 * DS220+: two bays (model.dtb syno_led0-3); its outputs 4-7 are left alone.
+	 * DS220+: two bays (outputs 0-3); its outputs 4-7 are left alone.
 	 * DS1019+: five bays (outputs 0-9, as DSM maps them)
 	 */
 	unsigned int nbays = bays ?: dmi_match(DMI_PRODUCT_NAME, "DS220+") ? 2 :

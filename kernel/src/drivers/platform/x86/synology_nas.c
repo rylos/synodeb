@@ -34,8 +34,8 @@
  * west line 18); DSM spins its disks up in two groups, 3 and 2, 9 s apart.
  * Its NICs are Realtek RTL8111, behind the same root ports as on the DS918+.
  *
- * The DS1522+ is a five-bay DS923+ (see ds1522_gpios, model.dtb of DSM
- * 7.4.1): bays 1-3 on JMB585 ports 2, 1, 0, bays 4-5 on the FCH SATA; bay 5
+ * The DS1522+ is a five-bay DS923+ (see ds1522_gpios), as DSM
+ * does on this model: bays 1-3 on JMB585 ports 2, 1, 0, bays 4-5 on the FCH SATA; bay 5
  * has its power on GPIO 91 and its presence on GPIO 16. DSM spins its disks
  * up in groups <2 1 1 1>, 11 s apart. Its four Realtek RTL8111 NICs sit behind
  * an ASMedia PCIe switch on root port 00:01.4 and carry no MAC address of
@@ -66,9 +66,8 @@
  * before loading igb (low 500 ms, then high), and the line stays requested
  * so that the cache keeps it high.
  *
- * Implements, following the DSM 7.4 GPL kernel sources and the model.dtb of
- * the DS923+ (platform "r1000", board "Bilby"), the parts of the hardware DSM
- * drives itself:
+ * Implements, as DSM does on the DS923+ (platform "r1000", board "Bilby"), the
+ * parts of the hardware DSM drives itself:
  *
  *  - Front/rear USB VBUS: GPIO 42 (usb_slot@1, ports 1-2/2-2) and GPIO 40
  *    (usb_slot@2, ports 1-3/2-3), active high. The firmware never powers
@@ -228,7 +227,7 @@ static struct gpiod_lookup_table ds923plus_gpios = {
 	},
 };
 
-/* DS1522+ (model.dtb of DSM 7.4.1; bays 3-5 checked under DSM with board-map.sh, #11) */
+/* DS1522+ (as DSM does on this model; bays 3-5 checked under DSM with board-map.sh, #11) */
 static struct gpiod_lookup_table ds1522_gpios = {
 	.dev_id = DRV_NAME,
 	.table = {
@@ -250,7 +249,7 @@ static struct gpiod_lookup_table ds1522_gpios = {
 	},
 };
 
-/* DS920+ (model.dtb of DSM 7.4.1, pins checked under DSM with a disk in bay 1) */
+/* DS920+ (as DSM does on this model, pins checked under DSM with a disk in bay 1) */
 static struct gpiod_lookup_table ds920_gpios = {
 	.dev_id = DRV_NAME,
 	.table = {
@@ -273,16 +272,16 @@ static struct gpiod_lookup_table ds920_gpios = {
 };
 
 /*
- * DS423+ (model.dtb of DSM 7.4.1): the same pins as the DS920+ (power_pin_gpio 20-23,
+ * DS423+ (as DSM does on this model): the same pins as the DS920+ (power_pin_gpio 20-23,
  * detect_pin_gpio 35-38, usb vbus 29/30); fan tachometers 39/40 and the disk LED enable 17
  * are configured the same way under DSM (inputs 39/40, output 17 high).
  */
 #define ds423_gpios ds920_gpios
 
 /*
- * DS220+ (model.dtb of DSM 7.3.2): the first two bays of the DS920+ (power_pin_gpio 20/21,
- * detect_pin_gpio 35/36, usb vbus 29/30). Its one fan and the disk LED enable are not in
- * model.dtb: tachometer 39 and enable 17 as on the DS920+, measured on a unit.
+ * DS220+ (as DSM does on this model): the first two bays of the DS920+ (power_pin_gpio
+ * 20/21, detect_pin_gpio 35/36, usb vbus 29/30). Its one fan and the disk LED enable:
+ * tachometer 39 and enable 17 as on the DS920+, measured on a unit.
  */
 static struct gpiod_lookup_table ds220_gpios = {
 	.dev_id = DRV_NAME,
@@ -326,7 +325,7 @@ static struct gpiod_lookup_table ds415plus_gpios = {
 };
 
 /*
- * DS918+ (synobios and kernel command line of DSM 7.3.2): DSM's pins 18, 179, 176, 175
+ * DS918+ (as DSM does on this model): DSM's pins 18, 179, 176, 175
  * (presence, active low) and 21, 20, 19, 9 (power, active high) are bays 1-4; fan_fail
  * 17/16 are pulse tachometers as on the DS920+ (DSM reads them the same way); USB VBUS
  * GPIO 13 (usb2 port 1, usb1 port 3) and 11 (usb2 port 2, usb1 port 1), active high.
@@ -484,7 +483,7 @@ static const struct syno_model ds423plus = {
 /* DSM 7.3.2: eth0 (LAN 1) is 01:00.0, eth1 (LAN 2) is 02:00.0 */
 static const char * const ds220_nics[] = { "0000:01:00.0", "0000:02:00.0", NULL };
 
-/* model.dtb: syno_spinup_group <1 1>, syno_spinup_group_delay 11 */
+/* as DSM does on this model: spin-up groups <1 1>, 11 s apart */
 static const struct syno_model ds220plus = {
 	.name = "DS220+",
 	.bays = 2,
