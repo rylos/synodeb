@@ -48,8 +48,8 @@ comes from it says so.
 - **Disk LEDs**: TI LP3943 at 0x60 on the SMBus of the SoC (`00:1f.3`, i2c-i801), not described
   in ACPI (measured). With four disks DSM lights outputs 0, 2, 4 and 6 (measured). That output 2n
   is the green and 2n+1 the orange LED of bay n+1 is inferred from the DS415+. Seen on the unit
-  under synodeb: bay 1 lights green with a disk in it; the orange LEDs and bays 2-4 are not
-  confirmed by eye. Active low and enabled by north line 51 (DSM
+  under synodeb: each bay lights green with a disk in it. All four are orange while the NAS
+  starts, before the driver loads; the orange LEDs one by one are not confirmed by eye. Active low and enabled by north line 51 (DSM
   96): from an owner who drives them under Linux
   ([truenas-ds916](https://jdbatenburg.github.io/truenas-ds916/)); that the line is an output at
   high under DSM is measured.
@@ -120,7 +120,7 @@ LEDs are missing, look for `BIOS is accessing SMBus registers` in the kernel log
 
 ## To check on a unit
 
-Open: four disks at once, hot-plug, the disk LEDs one by one (colour and bay), the reset button and
+Open: four disks at once, hot-plug, the orange disk LEDs one by one, the reset button and
 the fan failure message of the microcontroller, the front LED brightness steps, scheduled power-on
 through the CMOS RTC (needs a clock that survives a power-off), the watchdog reset, the eSATA port,
 the serial console, which fan is which.
