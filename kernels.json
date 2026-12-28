@@ -1,6 +1,6 @@
 {
  "format": 1,
- "generated": "2026-12-28T16:48:06Z",
+ "generated": "2026-12-28T17:28:45Z",
  "series": {
   "longterm": {
    "branch": "6.18",
@@ -13,12 +13,29 @@
  },
  "kernels": [
   {
+   "release": "7.3.11-29-synodeb",
+   "series": "stable",
+   "upstream": "7.3.11",
+   "package": "linux-image-7.3.11-29-synodeb",
+   "version": "7.3.11-29",
+   "published": "2026-12-28T17:28:45Z",
+   "available": true,
+   "changelog": "https://cdn.kernel.org/pub/linux/kernel/v7.x/ChangeLog-7.3.11",
+   "previous": "7.3.11-28-synodeb",
+   "changes": [
+    "kernel: load unsigned modules when the firmware reports Secure Boot",
+    "DS916+ (braswell, wip): board file, GPIOs, boot flash layout, fans",
+    "Reword source comments (no code change)"
+   ],
+   "cves": []
+  },
+  {
    "release": "6.18.71-29-synodeb",
    "series": "longterm",
    "upstream": "6.18.71",
    "package": "linux-image-6.18.71-29-synodeb",
    "version": "6.18.71-29",
-   "published": "2026-12-28T16:48:06Z",
+   "published": "2026-12-28T17:28:45Z",
    "available": true,
    "changelog": "https://cdn.kernel.org/pub/linux/kernel/v6.x/ChangeLog-6.18.71",
    "previous": "6.18.71-28-synodeb",
@@ -97,7 +114,7 @@
    "package": "linux-image-7.3.10-27-synodeb",
    "version": "7.3.10-27",
    "published": "2026-12-21T00:05:57Z",
-   "available": true,
+   "available": false,
    "changelog": "https://cdn.kernel.org/pub/linux/kernel/v7.x/ChangeLog-7.3.10",
    "previous": "7.3.10-26-synodeb",
    "changes": [
