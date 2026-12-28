@@ -266,6 +266,19 @@ workdir() {
     avail=$(df -Pk "$T" | awk 'NR == 2 { print $4 }')
     [ "$avail" -ge 250000 ] || die "not enough space in ${TMPDIR:-/tmp} ($avail KB, 250 MB needed): set TMPDIR to a folder on a volume"
 }
+# FAT image $1 is clean (or fsck.vfat is not there, as under DSM). The factory partitions of the
+# DS916+ have an empty volume label, which dosfstools 4.2 counts as an error: this remark alone is
+# accepted, anything else fsck.vfat reports is not. No terminal input for fsck.vfat, it drops what
+# is already typed there.
+fat_ok() {
+    command -v fsck.vfat >/dev/null 2>&1 || return 0
+    remarks=$(LC_ALL=C fsck.vfat -n "$1" 2>&1 < /dev/null) && return 0
+    [ $? = 1 ] || return 1
+    remarks=$(printf '%s\n' "$remarks" | sed -e '/^fsck\.fat /d' -e '/^$/d' \
+        -e '/^Leaving filesystem unchanged\.$/d' -e '/: [0-9]* files, [0-9]*\/[0-9]* clusters$/d')
+    [ "$remarks" = "Label '' stored in boot sector is not valid.
+  Auto-removing label from boot sector." ]
+}
 # copy partition $1 to $T/<name>.img and mount the copy on $2 (fstype $3). The partition is
 # read twice; without a DOM backup of this run the second read is kept as <name>.img.orig, to
 # write it back if writing the partition fails.
@@ -284,14 +297,22 @@ grab() {
         die "reading $1 twice gave different data: the DOM may be failing, stopping"
     mount -t "$3" -o loop "$img" "$2" || die "mounting the copy of $1 failed"
 }
-# unmount $2, check the filesystem of the copy, write it to partition $1 and read it back
-put() {
+# unmount $2 and check the filesystem of the changed copy of partition $1 (fstype $3). Before the
+# first write when both partitions change, so that a refused copy leaves the whole DOM alone.
+seal() {
     img=$T/$(basename "$1").img
     sync; umount "$2" || die "unmounting the copy of $1 failed"
     case "$3" in
     ext2) if command -v e2fsck >/dev/null 2>&1; then e2fsck -fn "$img" >/dev/null 2>&1 || die "the modified copy of $1 does not pass e2fsck: DOM unchanged"; fi ;;
-    vfat) if command -v fsck.vfat >/dev/null 2>&1; then fsck.vfat -n "$img" >/dev/null 2>&1 || die "the modified copy of $1 does not pass fsck.vfat: DOM unchanged"; fi ;;
+    vfat) fat_ok "$img" || die "the modified copy of $1 does not pass fsck.vfat: DOM unchanged" ;;
     esac
+    : > "$img.sealed"
+}
+# write the copy to partition $1 (after seal, done here if it was not) and read it back
+put() {
+    img=$T/$(basename "$1").img
+    [ -f "$img.sealed" ] || seal "$@"
+    rm -f "$img.sealed"
     [ "$(size_of "$img")" = "$(size_of "$1")" ] || die "size of the copy of $1 changed: DOM unchanged"
     [ "$(rd_sha "$1")" = "$(cat "$img.sha")" ] ||
         die "$1 changed since it was read (is another program writing the DOM?): DOM unchanged"
@@ -620,6 +641,8 @@ EOT
     say ""
     say "Writing the DOM: this takes a minute or two, the DOM is slow flash."
     say "Do not power off the NAS. Ctrl-C is ignored until the DOM is written."
+    seal "$P2" "$T/m2" "$P2FS"
+    seal "$P1" "$T/m1" vfat
     critical
     put "$P2" "$T/m2" "$P2FS"
     put "$P1" "$T/m1" vfat
@@ -735,6 +758,8 @@ cmd_uninstall() {
     grab "$P2" "$T/m2" "$P2FS"
     rm -rf "$T/m2/synodeb"
     critical
+    seal "$P1" "$T/m1" vfat
+    seal "$P2" "$T/m2" "$P2FS"
     put "$P1" "$T/m1" vfat
     put "$P2" "$T/m2" "$P2FS"
     uncritical

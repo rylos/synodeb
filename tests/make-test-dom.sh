@@ -21,6 +21,8 @@ L1=$(losetup -f --show -o $((63 * 512)) --sizelimit $((32067 * 512)) $I)
 L2=$(losetup -f --show -o $((32130 * 512)) --sizelimit $((192780 * 512)) $I)
 mkfs.vfat -F 16 -i 12345678 $L1 >/dev/null
 mkfs.vfat -F 16 -i 9ABCDEF0 $L2 >/dev/null
+# the factory partitions of the DS916+ have an empty volume label: an error for fsck.vfat
+[ "$MODEL" != DS916+ ] || for L in $L1 $L2; do printf "%11s" "" | dd of=$L bs=1 seek=43 conv=notrunc status=none; done
 mount $L1 $M; mkdir -p $M/EFI/boot
 head -c 3M /dev/zero > $M/zImage; head -c 6M /dev/zero > $M/rd.gz
 if [ "$MODEL" = DS916+ ]; then

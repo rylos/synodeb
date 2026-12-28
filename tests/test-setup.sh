@@ -129,7 +129,15 @@ check "unknown argument refused" "! $S status extra 2>/dev/null"
 check "DOM unchanged by refused commands" "[ \"\$(dom_sha)\" = $before ]"
 
 # --- an installed Debian stays when the installer is added again
-fake_debian 12 11 12 11
+# DEBIAN_OLD takes the room the installer needs, however much is free on this image
+fake_debian 12 11
+inst=38
+[ ! -f "$INST/installer.img" ] || inst=$((($(stat -c %s "$INST/vmlinuz") + $(stat -c %s "$INST/installer.img")) >> 20))
+mount -o ro "$SYNOBOOT2" $T/b
+old=$(($(df -Pm $T/b | awk 'NR == 2 { print $4 }') - inst + 4))
+umount $T/b
+[ $old -ge 23 ] || old=23
+fake_debian 12 11 $((old / 2)) $((old - old / 2))
 check "boot debian with Debian" "$S boot debian >/dev/null && st && grep -q 'DEBIAN   <- default' $T/st"
 check "install next to Debian" "$S install --yes --network dhcp ${LOCAL[*]+${LOCAL[*]}} > $T/i2.out"
 check "DEBIAN_OLD files dropped for room" "grep -q 'DEBIAN_OLD) is removed' $T/i2.out && ! has vmlinuz.old"
@@ -200,6 +208,30 @@ check "restore refuses another model on an erased DOM" "refused $T/model.img 'an
 check "restore on an erased DOM = original image" "$S restore '$B0' --yes && [ \"\$(dom_sha)\" = $ORIG ]"
 rm -f "$B0.sha256"
 check "restore of an image without .sha256" "$S restore '$B0' --yes && [ \"\$(dom_sha)\" = $ORIG ]"
+
+# --- the check of a changed FAT partition: the empty label of the DS916+ passes, damage does not
+eval "$(sed -n '/^fat_ok() {/,/^}/p' $W/synodeb-setup.sh)"
+u16() { od -An -tu2 -j"$2" -N2 "$1" | tr -d ' '; }
+damage() { # the second FAT of $1 no longer matches the first one, in a sector no new file changes
+    printf '\377\377\377\377' | dd of="$1" bs=1 seek=$((($(u16 "$1" 14) + $(u16 "$1" 22) * 7 / 4) * 512)) conv=notrunc,fsync status=none
+}
+empty_label() { printf '%11s' '' | dd of="$1" bs=1 seek=43 conv=notrunc status=none; }
+truncate -s 16M $T/fat.img && mkfs.vfat -F 16 $T/fat.img >/dev/null
+check "FAT check: clean partition" "fat_ok $T/fat.img"
+cp $T/fat.img $T/fat2.img && empty_label $T/fat2.img
+check "FAT check: empty label" "fat_ok $T/fat2.img"
+damage $T/fat.img; damage $T/fat2.img
+check "FAT check: damage refused" "! fat_ok $T/fat.img"
+check "FAT check: damage and empty label refused" "! fat_ok $T/fat2.img"
+mkdir -p $T/stub
+for r in 1 8; do
+    printf '#!/bin/sh\nexit %s\n' $r > $T/stub/fsck.vfat; chmod +x $T/stub/fsck.vfat
+    check "FAT check: fsck.vfat fails with $r and says nothing, refused" "! (PATH=$T/stub:\$PATH; fat_ok $T/fat.img)"
+done
+damage "$SYNOBOOT1"; blockdev --flushbufs "$SYNOBOOT" "$SYNOBOOT1"
+before=$(dom_sha)
+check "install refused on a damaged synoboot1, nothing written" "! $S install --yes ${LOCAL[*]+${LOCAL[*]}} > $T/i4.out 2>&1 && grep -q 'does not pass fsck.vfat' $T/i4.out && ! grep -q 'writing ' $T/i4.out && [ \"\$(dom_sha)\" = $before ]"
+check "restore after the damage" "$S restore '$B0' --yes && [ \"\$(dom_sha)\" = $ORIG ]"
 
 # --- menu: stays after a failed action
 check "menu stays after a failed action" "printf '2\n4\nq\n' | script -qc 'bash $W/synodeb-setup.sh' /dev/null > $T/menu.out 2>&1; grep -q 'not completed' $T/menu.out && grep -q 'Boot entries on the DOM' $T/menu.out"
