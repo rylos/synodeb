@@ -1,6 +1,6 @@
 # Platform apollolake (Intel Celeron J3455, Apollo Lake)
 
-Models: DS918+ and DS1019+ (wip: `synodeb-setup.sh install --experimental`). Board files:
+Models: DS918+ (community) and DS1019+ (wip: `synodeb-setup.sh install --experimental`). Board files:
 `boards/ds918plus.conf`, `boards/ds1019plus.conf`. The DS1019+ is a five-bay DS918+: the
 section [DS1019+](#ds1019) lists what differs.
 
@@ -10,8 +10,9 @@ Everything below is as DSM does on this model, together with the hardware report
 Checked on a DS918+ (#15, BIOS M.034, installed from DSM 7.2.2 with kernel 6.18.71-28 and synodeb
 4.24, four disks and two NVMe drives): installer over SSH, boot from NVMe, the four bays powered one
 at a time and their presence pins read (all four with a disk in), both fan tachometers, disk, CPU
-and M.2 temperatures, the RTC, and DSM's MAC addresses on both LAN ports. Not reported yet:
-power-off and power-on from the button, disk LEDs, which physical bay each number is, hot-plug.
+and M.2 temperatures, the RTC, and DSM's MAC addresses on both LAN ports. A second unit (#15, same
+kernel, four disks and two NVMe drives) confirmed the power button (event logged, clean shutdown,
+started again). One green LED per disk on both units. Not reported yet: hot-plug.
 
 ## Hardware
 
@@ -98,5 +99,4 @@ groups).
 
 ## To check on a unit
 
-DS918+: disk LEDs, power-off, the power button, hot-plug, scheduled power-on. DS1019+: everything,
-it has not been booted with synodeb yet.
+DS918+: hot-plug, scheduled power-on. DS1019+: everything, it has not been booted with synodeb yet.
