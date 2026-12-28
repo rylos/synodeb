@@ -72,19 +72,14 @@ For DKMS modules install `linux-headers-synodeb` (or `linux-headers-synodeb-stab
 kernel of its series. ZFS (`zfs-dkms`) works with the longterm series only, until OpenZFS supports
 the newest stable branch.
 
-If a locally built module is refused with "Key was rejected by service", the firmware reports
-Secure Boot as enabled (`journalctl -k -b | grep secureboot` shows `secureboot mode enabled`; seen
-on the DS920+) and the kernel then accepts only modules signed with its own key. Set this in
-`/etc/default/synodeb`, keeping any parameter already there:
+Since the kernels 6.18.71-29 and 7.3.11-29, modules built locally load without a signature even when
+the firmware reports Secure Boot as enabled (measured on a DS920+; the kernel marks itself as
+tainted, which is expected). Older kernels refuse them with "Key was rejected by service": upgrade
+the kernel.
 
-```sh
-CMDLINE="efi=noruntime"
-```
-
-then run `sudo synodeb-dom setup` and reboot. The kernel no longer reads the Secure Boot state from
-the firmware, so it loads unsigned modules; EFI variables (`efibootmgr`) are not available with it.
-A DS220+ runs ZFS this way
-([#21](https://github.com/rylos/synodeb/issues/21#issuecomment-8129359761)).
+If `efi=noruntime` was added to `CMDLINE` in `/etc/default/synodeb` for this, it is no longer
+needed: remove it once the new kernel is running, then run `sudo synodeb-dom setup` and reboot. EFI
+variables (`efibootmgr`) are not available while it is set.
 
 ## RAID arrays and kernel 7.x
 
