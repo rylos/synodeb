@@ -33,7 +33,8 @@ comes from it says so.
   Measured with a disk in every bay: the power pads are outputs at high, the presence pads
   inputs at low. Under synodeb, measured with one SSD moved from bay 1 to bay 4, one cold boot
   each: the bay with the SSD reads as present and gets power, the three others read as empty and
-  stay off. Four disks at once and hot-plug are not checked under synodeb. DSM powers the disks
+  stay off. With four disks all of them are found at every boot (five boots), powered on about 8 s
+  apart. Hot-plug is not checked under synodeb. DSM powers the disks
   one at a time, 5 s apart (measured, boot log of DSM 6.2.3).
 - **SATA**: bays 1-2 on ports 0-1 of a Marvell 88SE9215 (`03:00.0`, behind root port 00:1c.2),
   bays 3-4 on ports 0-1 of the SoC AHCI (`00:13.0`): DSM's
@@ -119,9 +120,15 @@ DSM boots with `acpi_enforce_resources=lax`; synodeb does not. The Linux i2c-i80
 the SMBus with the ACPI firmware by itself, but gives it up if the firmware uses it: if the disk
 LEDs are missing, look for `BIOS is accessing SMBus registers` in the kernel log.
 
+## Known problem
+
+With four disks the unit restarted by itself three times in one day, on a kernel 6.18.71 built from
+this branch (#31). Two restarts were recorded as kernel panics, one under load and one almost idle;
+the cause is not known yet (hardware or kernel). Keep the model at `wip` until it is.
+
 ## To check on a unit
 
-Open: four disks at once, hot-plug, the orange disk LEDs one by one, the reset button and
+Open: the restarts above, hot-plug, the orange disk LEDs one by one, the reset button and
 the fan failure message of the microcontroller, the front LED brightness steps, scheduled power-on
 through the CMOS RTC (needs a clock that survives a power-off), the watchdog reset, the eSATA port,
 the serial console, which fan is which.
