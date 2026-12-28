@@ -69,9 +69,22 @@ place of the subvolume the boot entries name (`rootflags=subvol=@rootfs`, see
 ## Headers and modules
 
 For DKMS modules install `linux-headers-synodeb` (or `linux-headers-synodeb-stable`): it follows the
-kernel of its series. Module signatures are checked but not enforced, so locally built modules
-load. ZFS (`zfs-dkms`) works with the longterm series only, until OpenZFS supports the newest
-stable branch.
+kernel of its series. ZFS (`zfs-dkms`) works with the longterm series only, until OpenZFS supports
+the newest stable branch.
+
+If a locally built module is refused with "Key was rejected by service", the firmware reports
+Secure Boot as enabled (`journalctl -k -b | grep secureboot` shows `secureboot mode enabled`; seen
+on the DS920+) and the kernel then accepts only modules signed with its own key. Set this in
+`/etc/default/synodeb`, keeping any parameter already there:
+
+```sh
+CMDLINE="efi=noruntime"
+```
+
+then run `sudo synodeb-dom setup` and reboot. The kernel no longer reads the Secure Boot state from
+the firmware, so it loads unsigned modules; EFI variables (`efibootmgr`) are not available with it.
+A DS220+ runs ZFS this way
+([#21](https://github.com/rylos/synodeb/issues/21#issuecomment-8129359761)).
 
 ## RAID arrays and kernel 7.x
 
@@ -86,7 +99,7 @@ another machine needs a kernel newer than 6.18 there.
 
 | message | cause |
 |---|---|
-| `integrity: Problem loading X.509 certificate -74`, `Error adding keys to platform keyring UEFI:db` | the certificates in the firmware's UEFI `db` cannot be parsed. They would only be used with Secure Boot, which these units do not have |
+| `integrity: Problem loading X.509 certificate -74`, `Error adding keys to platform keyring UEFI:db` | the certificates in the firmware's UEFI `db` cannot be parsed. They are not needed: the synodeb modules are signed with a key built into the kernel |
 | `md_update_sb: can't update sb for read-only array mdN` | an md array starts read-only until its first write; it then becomes active (`clean` in `mdadm --detail`) |
 | `systemd[1]: bpf-restrict-fs: Failed to load BPF object: No such process` | the kernel is built without debug information, so without BTF. Only `RestrictFileSystems=` in a unit needs it; no unit of Debian trixie or synodeb uses it |
 | `x86/cpu: SGX disabled or unsupported by BIOS` | the firmware leaves Intel SGX off (Gemini Lake, Apollo Lake); nothing in synodeb uses it |

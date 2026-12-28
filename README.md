@@ -11,9 +11,10 @@ official **Debian installer** runs over **SSH**. You choose disks, RAID, LVM and
 on any Debian machine. DSM can stay on its own disks, and one command switches between the two.
 
 > [!TIP]
-> **Try it with [rynas](https://github.com/rylos/rynas)**, a web NAS manager for plain Debian:
-> storage, shares, snapshots and Docker apps from the browser, plus the Synology hardware of
-> synodeb (fans, LEDs, UPS, notifications).
+> **Want a web interface? Use synodeb with [rynas](https://github.com/rylos/rynas)**, the NAS
+> manager made to work with it: storage, shares, snapshots, backups and Docker apps from the
+> browser, with the NAS hardware fully integrated. It is now a **release candidate**:
+> [install it in three commands](#web-interface-rynas).
 
 <p align="center">
   <img src="docs/img/setup-menu.png" alt="synodeb-setup.sh menu on DSM" width="49%">
@@ -37,7 +38,7 @@ This project is not affiliated with, endorsed or supported by Synology Inc. "Syn
 | DS1522+ | AMD Ryzen R1600 | work in progress: installed by users, last checks open |
 | DS918+ | Intel Celeron J3455 | work in progress: installed by a user, last checks open |
 | DS415+ | Intel Atom C2538 | work in progress: installed by a user, last checks open |
-| DS220+ | Intel Celeron J4025 | work in progress: runs on a user's unit, last checks open |
+| DS220+ | Intel Celeron J4025 | community: tested on the hardware by a user (installer not tried yet) |
 | DS1019+ | Intel Celeron J3455 | work in progress: not tried on a unit yet |
 | DS916+ | Intel Pentium N3710 | work in progress: runs on a user's unit, last checks open |
 
@@ -90,12 +91,46 @@ and internet access.
    install on a disk DSM does not use. A pause of several minutes at 15% of the last step is
    normal.
 5. The NAS reboots into Debian: `ssh <user>@<address>`.
+6. **Recommended:** add the [web interface](#web-interface-rynas).
 
 Until the installation completes, any reboot brings DSM back. Details, partitioning advice
 and troubleshooting: [docs/install.md](docs/install.md).
 
 **Switching:** from Debian `sudo synodeb-dom default dsm && sudo reboot`, from DSM
 `sudo bash synodeb-setup.sh boot debian && sudo reboot`.
+
+## Web interface: rynas
+
+synodeb runs the hardware; [**rynas**](https://github.com/rylos/rynas) (release candidate) turns the
+Debian system into a NAS you manage from the browser. It is free software, optional, and the
+recommended companion of synodeb.
+
+<p align="center">
+  <a href="https://github.com/rylos/rynas"><img src="https://raw.githubusercontent.com/rylos/rynas/main/docs/screenshots/storage.png" alt="The storage page of rynas, with the bays of the NAS" width="80%"></a><br>
+  <sub>Demo data on simulated hardware</sub>
+</p>
+
+It detects synodeb by itself, with nothing to configure:
+
+- **Hardware**: the chassis with its bays, fan modes, LEDs and power schedule.
+- **Notifications**: the synodeb alerts (disks, RAID, fans, UPS, failed services) arrive in rynas,
+  which sends them on; while it is not running, synodeb uses its own channels.
+- **Kernel updates**: you choose when to install the kernels synodeb publishes.
+- **The rest of a NAS**: RAID with drives of mixed sizes, SMB and NFS shares, snapshots, encrypted
+  backups, a file manager, Docker apps, users and HTTPS.
+
+On the installed Debian:
+
+```sh
+sudo curl -fsSL -o /etc/apt/sources.list.d/rynas.sources \
+  https://raw.githubusercontent.com/rylos/rynas/main/packaging/apt/rynas.sources
+sudo apt update
+sudo apt install rynas
+```
+
+Then open `https://<address>:8443/` and sign in with an administrator account of the NAS (the browser
+warns once about the certificate). Problems with rynas go to
+[its own issues](https://github.com/rylos/rynas/issues).
 
 ## Documentation
 
@@ -115,7 +150,8 @@ and troubleshooting: [docs/install.md](docs/install.md).
 
 - No root on an encrypted volume (it cannot be unlocked without a console); encrypt data
   volumes instead.
-- ZFS only with the longterm kernel.
+- ZFS only with the longterm kernel; if its modules are refused, see
+  [Headers and modules](docs/kernel.md#headers-and-modules).
 - Expansion units (DX517 and others): experimental driver, not confirmed on these models.
 - The NAS is reached over the network only; the serial console is for debugging.
 
