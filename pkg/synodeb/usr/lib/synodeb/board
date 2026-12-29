@@ -17,14 +17,17 @@ SYS=${SYNODEB_TEST_SYS:-/sys}       # tests only
 product=$(cat "$SYS"/class/dmi/id/product_name 2>/dev/null || true)
 name=$(printf '%s' "$product" | tr 'A-Z' 'a-z' | sed 's/+/plus/g' | tr -cd 'a-z0-9')
 val() { sed -n "s/^$1=\"\([^\"]*\)\".*/\1/p" "$2" | head -n 1; }   # KEY file
-has_pci() { # vendor:device...: all of them present
+has_pci() { # vendor:device...: each one present exactly as many times as it is listed
     for id in "$@"; do
-        found=0
-        for d in "$SYS"/bus/pci/devices/*; do
-            [ "$(cat "$d/vendor" 2>/dev/null):$(cat "$d/device" 2>/dev/null)" = "0x${id%:*}:0x${id#*:}" ] &&
-                { found=1; break; }
+        want=0; found=0
+        for i in "$@"; do
+            [ "$i" != "$id" ] || want=$((want + 1))
         done
-        [ $found = 1 ] || return 1
+        for d in "$SYS"/bus/pci/devices/*; do
+            [ "$(cat "$d/vendor" 2>/dev/null):$(cat "$d/device" 2>/dev/null)" != "0x${id%:*}:0x${id#*:}" ] ||
+                found=$((found + 1))
+        done
+        [ "$found" = "$want" ] || return 1
     done
     return 0
 }

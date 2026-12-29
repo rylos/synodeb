@@ -300,8 +300,7 @@ MODEL_BAYS = {
 }
 # Fans with a tachometer, per model (the kernel publishes fan1 [and fan2]). Models not listed: 2.
 # DS220+: one fan; a second one read as missing would count as a fan failure every cycle.
-# DS2415+: no tachometer known, a stopped fan is only reported by the microcontroller ('f').
-MODEL_FANS = {"DS220+": 1, "DS2415+": 0}
+MODEL_FANS = {"DS220+": 1}
 # Models whose green bay LEDs are driven by the SATA controllers (link and activity), not by
 # software: only the orange ones exist as LED devices.
 HW_GREEN_LEDS = ("DS2415+",)

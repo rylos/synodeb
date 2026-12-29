@@ -84,8 +84,9 @@ are Synology's.
 
 - `boards/<model>.conf`: the board file (copy one of the same platform; `MODEL`, `PLATFORM`,
   `TIER`, `BAYS`, `CONSOLE`, `DOM_*`). Where the DMI product name is a placeholder,
-  `DMI_PRODUCT` and `PCI_DEVICE` tell the installed system which board file is its own. `tools/sync-boards.py` copies it into `synodeb-setup.sh`
-  and the package.
+  `DMI_PRODUCT` and `PCI_DEVICE` tell the installed system which board file is its own; a
+  controller that must be there several times is listed that many times.
+  `tools/sync-boards.py` copies it into `synodeb-setup.sh` and the package.
 - `platforms/<platform>/README.md`: the hardware notes, each fact marked as measured on a
   unit, or inferred.
 - The kernel: a table for the model in `kernel/src/drivers/platform/x86/synology_nas.c` (bay

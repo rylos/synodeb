@@ -621,8 +621,7 @@ with tempfile.TemporaryDirectory() as d:
         check("bay_disks DS2415+", m.bay_disks(), {1: ("sda", 7), 10: ("sdb", 16)})
         check("expansion unit", m.expansion_units(),
               [{"key": "DX1215 on ata19", "model": "DX1215", "dir": hw, "disks": {4: "sdf", 8: "sdg"}}])
-        check("DS2415+: no tachometer, no failure", (m.fans_of([hw], m.MODEL_FANS["DS2415+"]),
-              m.FanHealth().update([], 0)), ([], False))
+        check("DS2415+: both fans expected", m.MODEL_FANS.get("DS2415+", 2), 2)
 
         def level(temps, asleep=(), alarm=False, **conf):
             return m.expansion_level(m.Fan(m.validate_conf(conf)), {"key": "k", "model": "DX1215"},

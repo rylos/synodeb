@@ -23,7 +23,8 @@ END = "### boards end"
 KEYS = ("MODEL", "PLATFORM", "TIER", "BAYS", "CONSOLE", "DOM_LOADER", "DOM_P2_FS",
         "DOM_FAT_ID", "DOM_EXT_UUID", "DOM_P1_MIN", "DOM_P2_MIN")
 # optional: how /usr/lib/synodeb/board finds a model whose DMI product name is a placeholder
-# (or missing): DMI_PRODUCT and PCI_DEVICE, PCI devices that must all be present
+# (or missing): DMI_PRODUCT and PCI_DEVICE, PCI devices that must all be present, each as many
+# times as it is listed
 OPTIONAL = ("DMI_PRODUCT", "PCI_DEVICE")
 TIERS = ("supported", "community", "wip")
 LOADERS = ("grub2", "grub-legacy")      # syntax of SynoBootLoader.conf

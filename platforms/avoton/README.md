@@ -88,8 +88,9 @@ Twelve bays, and an expansion port for a DX1215. Facts marked measured were meas
 (BIOS M.211) under synodeb, with a DX1215 connected.
 
 - **Model**: the DMI names are the DS415+ ones. The kernel, `/usr/lib/synodeb/board` and
-  synohwd tell it by the Avoton host bridge (`8086:1f0c`) with the Marvell controllers
-  `1b4b:9215` (bays) and `1b4b:9235` (expansion port), with or without DMI. Measured.
+  synohwd tell it by the Avoton host bridge (`8086:1f0c`) with exactly three Marvell
+  controllers `1b4b:9215` (bays) and one `1b4b:9235` (expansion port), with or without DMI.
+  Measured.
 - **Bays**: three 88SE9215, four ports each, in PCI order; bay = 4 × controller + port + 1. The
   ports of the SoC's own SATA controllers are not used. Measured with a disk in bays 1 and 10,
   the others inferred from the order.
@@ -102,18 +103,18 @@ Twelve bays, and an expansion port for a DX1215. Facts marked measured were meas
   | expansion port | `07:00.0` (88SE9235) | `00:04.0` |
 
 - **Bay power**: no GPIO needed, the disks are found without one (measured). No presence pin is
-  known: a bay is shown as occupied when its disk is found. The DS415+ GPIO table does not apply.
+  known: a bay is shown as occupied when its disk is found. Of the DS415+ GPIO table only the
+  fan tachometers apply.
 - **Bay LEDs**: on the GPIO pins of the 88SE9215, dark until they are set up (measured). Driver
   `synology_leds_9215`: green shows link and activity in hardware, orange is
   `syno:orange:diskN`, enabled by GPIO 49 of the SoC. Each LED device sets the output of its own
   bay only (measured, seen on all twelve). The first write of GPIO 49 also sets the other
   outputs of its bank low (the `gpio-ich` cache, see above); no effect seen on this unit, where
   GPIO 53 is an input. synohwd lights orange for a disk in error.
-- **Fans**: set through the microcontroller, with the DS2415+ curves (disks 0/46/50/54 °C →
-  20/40/70/99 % in quiet mode, 0/41/45/49 °C in cool mode, shutdown at 61 °C; CPU 0/65/85 °C →
-  20/70/99 %, shutdown at 95 °C). No tachometer is known: the speed is not shown, and a fan
-  failure is only seen if the microcontroller reports it. Under a constant load the CPU was about
-  3 °C cooler at 99 % than at 20 %, twice (measured), so the fans follow the duty.
+- **Fans**: tachometers on GPIO 11 and 12, as on the DS415+ (sampled): both fans about 840 rpm
+  at 20 %, 1150 at 40 %, 1400 at 70 % and 1540 at 99 % (measured). Speed set through the
+  microcontroller, with the DS2415+ curves (disks 0/46/50/54 °C → 20/40/70/99 % in quiet mode,
+  0/41/45/49 °C in cool mode, shutdown at 61 °C; CPU 0/65/85 °C → 20/70/99 %, shutdown at 95 °C).
 - **Microcontroller**: ttyS1 (I/O 0x2F8), 9600 8N1. Silent after a start; once it has been sent
   `O` it repeats `3` and `K` (measured, meaning unknown), which synohwd ignores.
 - **Power button**: held until the beep, it sends `0`, with or without that stream; a short press
@@ -128,6 +129,9 @@ Twelve bays, and an expansion port for a DX1215. Facts marked measured were meas
   its fans by its hottest disk: low, middle from 48 °C, full from 55 °C, shutdown at 61 °C;
   middle when no temperature is known, full on a fan alarm. When synohwd stops they go to full
   speed; when the NAS goes down, to middle, as the unit has its own power supply and stays on.
+- **PCIe**: now and then one corrected error, reported by the firmware for the PEX 8605 port
+  `02:03.0` and the 88SE9215 behind it (`03:00.0`) together: 11 times in 5 of 108 starts, from
+  26 s after the start to the shutdown (measured, cause unknown).
 - **Not used**: the front ALERT LED, on GPIO 10 of the SoC (measured).
 - **DOM**: on the SoC's EHCI controller (behind its hub), not on xHCI. The initramfs therefore
   carries `ehci_pci`: without it the DOM appeared only after the root was mounted, and a new

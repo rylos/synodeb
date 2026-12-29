@@ -69,9 +69,9 @@
  * The DS2415+ (platform avoton, Atom C2538, twelve bays) has the same
  * placeholder DMI names as the DS415+: it is told by the Avoton host bridge
  * with three Marvell 88SE9215 (the bays) and one 88SE9235 (the expansion
- * port), and no SiI3132. Its bays are powered without any GPIO, there is no
- * presence pin and no tachometer known, and its NIC PHYs are not held in
- * reset: nothing of the DS415+ GPIO table applies. It shares the CMOS RTC, the
+ * port), and no SiI3132. Of the DS415+ GPIO table only the fan tachometers (11
+ * and 12) apply: its bays are powered without any GPIO, no presence pin is
+ * known, and its NIC PHYs are not held in reset. It shares the CMOS RTC, the
  * microcontroller on the legacy UART at I/O 0x2F8 and the NICs with a
  * placeholder MAC address (four igb ports: the macs= list gives theirs, in PCI
  * order). The bay LEDs have their own driver (synology_leds_9215), as they
@@ -556,18 +556,22 @@ static const char * const ds2415_nics[] = {
 	"0000:00:14.0", "0000:00:14.1", "0000:00:14.2", "0000:00:14.3", NULL
 };
 
-/* no bay power, presence or tachometer GPIOs: only the microcontroller and the NICs */
-static struct gpiod_lookup_table no_gpios = {
+/* DS2415+: the fan tachometers, on the pins of the DS415+; no bay power or presence GPIOs */
+static struct gpiod_lookup_table ds2415plus_gpios = {
 	.dev_id = DRV_NAME,
-	.table = { { } },
+	.table = {
+		GPIO_LOOKUP_IDX(ICH_GPIO, 11, "fan-tach", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(ICH_GPIO, 12, "fan-tach", 1, GPIO_ACTIVE_HIGH),
+		{ }
+	},
 };
 
 static const struct syno_model ds2415plus = {
 	.name = "DS2415+",
 	.bays = 0,
 	.spinup_groups = "",
-	.gpios = &no_gpios,
-	.gpio_chip = "no GPIOs",
+	.gpios = &ds2415plus_gpios,
+	.gpio_chip = ICH_GPIO,
 	.up = UP_PIO,
 	.nics = ds2415_nics,
 };
@@ -1612,8 +1616,7 @@ static int syno_probe(struct platform_device *pdev)
 		ds->fan_rpm[i] = -1;
 		ds->tach[i] = devm_gpiod_get_index(dev, "fan-tach", i, GPIOD_IN);
 		if (IS_ERR(ds->tach[i])) {
-			if (PTR_ERR(ds->tach[i]) != -ENOENT)	/* DS2415+: none */
-				dev_warn(dev, "fan %d tach gpio: %pe\n", i + 1, ds->tach[i]);
+			dev_warn(dev, "fan %d tach gpio: %pe\n", i + 1, ds->tach[i]);
 			ds->tach[i] = NULL;
 			continue;
 		}
