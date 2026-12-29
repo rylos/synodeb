@@ -1,0 +1,35 @@
+diff --git a/drivers/ata/Kconfig b/drivers/ata/Kconfig
+--- a/drivers/ata/Kconfig
++++ b/drivers/ata/Kconfig
+@@ -155,6 +155,20 @@
+ 	  88SM9705 PMP is attached. To compile this driver as a module,
+ 	  choose M here: the module will be called synology_eunit_9705.
+ 
++config SYNOLOGY_LEDS_9215
++	tristate "Bay LEDs of the Synology DS2415+"
++	depends on SATA_AHCI && PCI && DMI
++	depends on X86 || COMPILE_TEST
++	depends on LEDS_CLASS && GPIOLIB
++	help
++	  The bay LEDs of the Synology DS2415+, wired to the GPIO pins of its
++	  Marvell 88SE9215 SATA controllers: green follows link and activity
++	  in hardware, orange is one LED device per bay.
++
++	  It only acts on that board (by its PCI devices). To compile this
++	  driver as a module, choose M here: the module will be called
++	  synology_leds_9215.
++
+ config SATA_MOBILE_LPM_POLICY
+ 	int "Default SATA Link Power Management policy"
+ 	range 0 5
+diff --git a/drivers/ata/Makefile b/drivers/ata/Makefile
+--- a/drivers/ata/Makefile
++++ b/drivers/ata/Makefile
+@@ -5,6 +5,7 @@
+ # non-SFF interface
+ obj-$(CONFIG_SATA_AHCI)		+= ahci.o libahci.o
+ obj-$(CONFIG_SYNOLOGY_EUNIT_9705)	+= synology_eunit_9705.o
++obj-$(CONFIG_SYNOLOGY_LEDS_9215)	+= synology_leds_9215.o
+ obj-$(CONFIG_SATA_ACARD_AHCI)	+= acard-ahci.o libahci.o
+ obj-$(CONFIG_SATA_AHCI_SEATTLE)	+= ahci_seattle.o libahci.o libahci_platform.o
+ obj-$(CONFIG_SATA_AHCI_PLATFORM) += ahci_platform.o libahci.o libahci_platform.o

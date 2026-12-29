@@ -35,7 +35,7 @@ platform directory, `platforms/<platform>/` (hardware notes and kernel sources):
 | [r1000](../platforms/r1000/README.md) | AMD Ryzen Embedded R1000 | DS923+, DS1522+ (work in progress) |
 | [geminilake](../platforms/geminilake/README.md) | Intel Celeron J4125 | DS920+ |
 | [apollolake](../platforms/apollolake/README.md) | Intel Celeron J3455 | DS918+ (community), DS1019+ (work in progress) |
-| [avoton](../platforms/avoton/README.md) | Intel Atom C2000 (Avoton) | DS415+ (work in progress) |
+| [avoton](../platforms/avoton/README.md) | Intel Atom C2000 (Avoton) | DS415+, DS2415+ (work in progress) |
 | [braswell](../platforms/braswell/README.md) | Intel Pentium N3710 | DS916+ (work in progress) |
 
 `tools/sync-boards.py` copies the board files into `synodeb-setup.sh` (a single downloadable

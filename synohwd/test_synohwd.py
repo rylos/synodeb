@@ -587,6 +587,109 @@ with tempfile.TemporaryDirectory() as d:
           {1: ("sda", 3), 2: ("sdb", 4), 3: ("sdc", 1), 4: ("sdd", 2)})
     m.SYS_BLOCK, m.BAYS = saved_blk, saved
 
+# --- DS2415+: twelve bays on three controllers in PCI order; a disk of the expansion unit
+# (behind 00:04.0) is not a bay. Expansion unit DX1215: bay = 3 * EMID + SCSI channel + 1 ---
+with tempfile.TemporaryDirectory() as d:
+    root = f"{d}/devices/pci0000:00"
+    c1 = f"{root}/0000:00:01.0/0000:01:00.0/0000:02:02.0/0000:03:00.0"
+    c2, c3 = f"{root}/0000:00:02.0/0000:05:00.0", f"{root}/0000:00:03.0/0000:06:00.0"
+    ex = f"{root}/0000:00:04.0/0000:07:00.0"
+    for c, first in ((c1, 7), (c2, 11), (c3, 15), (ex, 19)):
+        for n in range(first, first + 4):
+            os.makedirs(f"{c}/ata{n}/host{n}")
+    os.makedirs(f"{d}/block")
+    # as on the unit: bay 1 on ata7, bay 10 on ata16; expansion bays 4 (ata20) and 8 (ata21, channel 1)
+    for dev, c, n, chan in (("sda", c1, 7, 0), ("sdb", c3, 16, 0), ("sdf", ex, 20, 0), ("sdg", ex, 21, 1)):
+        os.makedirs(f"{d}/block/{dev}")
+        os.makedirs(f"{c}/ata{n}/host{n}/target{n}:{chan}:0/{n}:{chan}:0:0")
+        os.symlink(f"{c}/ata{n}/host{n}/target{n}:{chan}:0/{n}:{chan}:0:0", f"{d}/block/{dev}/device")
+    hw = f"{d}/hwmon/hwmon6"
+    os.makedirs(hw)
+
+    def put(name, value, where=hw):
+        with open(f"{where}/{name}", "w") as fh:
+            fh.write(f"{value}\n")
+
+    for fn, v in (("name", "synology_dx1215"), ("unit_name", "DX1215"), ("confirmed", 1), ("pwm1", 255),
+                  ("fan1_alarm", 0), ("fan2_alarm", 0), ("pmps", "ata19 0\nata20 1\nata21 2\nata22 3")):
+        put(fn, v)
+    real = (m.SYS_BLOCK, m.BAYS, m.HWMON, m.PRODUCT, m.LEDS, m.PLATFORM, m.disk_temps, m.notify)
+    m.SYS_BLOCK, m.BAYS, m.HWMON = f"{d}/block", m.model_bays("DS2415+"), f"{d}/hwmon"
+    try:
+        check("model bays DS2415+", (sorted(m.BAYS), m.BAYS[5], m.BAYS[12]),
+              (list(range(1, 13)), ("00:02.0", 0), ("00:03.0", 3)))
+        check("bay_disks DS2415+", m.bay_disks(), {1: ("sda", 7), 10: ("sdb", 16)})
+        check("expansion unit", m.expansion_units(),
+              [{"key": "DX1215 on ata19", "model": "DX1215", "dir": hw, "disks": {4: "sdf", 8: "sdg"}}])
+        check("DS2415+: no tachometer, no failure", (m.fans_of([hw], m.MODEL_FANS["DS2415+"]),
+              m.FanHealth().update([], 0)), ([], False))
+
+        def level(temps, asleep=(), alarm=False, **conf):
+            return m.expansion_level(m.Fan(m.validate_conf(conf)), {"key": "k", "model": "DX1215"},
+                                     temps, list(asleep), alarm)
+        for name, got, want in (
+                ("cool", level({"a": 28.0, "b": 22.0}), (64, "disk temperature", None)),
+                ("48 °C", level({"a": 48.0, "b": 22.0}), (128, "disk temperature", None)),
+                ("55 °C", level({"a": 55.0}), (255, "disk temperature", None)),
+                ("61 °C", level({"a": 61.0}), (255, "disk temperature", "DX1215 disk 61°C >= 61°C")),
+                ("no disk", level({}), (128, "no disk temperature", None)),
+                ("asleep, never read", level({}, ["a"]), (64, "disks asleep", None)),
+                ("one disk without a reading", level({"a": 20.0, "b": None}), (128, "a disk without a reading", None)),
+                ("hot disk, one without a reading", level({"a": 56.0, "b": None})[0], 255),
+                ("fan alarm", level({"a": 20.0}, alarm=True), (255, "fan alarm", None)),
+                ("fan_mode full", level({"a": 20.0}, fan_mode="full"), (255, "fan_mode full", None))):
+            check(f"expansion level: {name}", got, want)
+        f_ = m.Fan(m.validate_conf({}))
+        check("expansion level: hysteresis", [m.expansion_level(f_, {"key": "k", "model": "DX1215"},
+              {"a": t}, [], False)[0] for t in (49.0, 46.0, 45.0)], [128, 128, 64])
+
+        # the daemon: sets the level, keeps quiet when nothing changes, reports an alarm once
+        ex_d = m.Daemon.__new__(m.Daemon)
+        ex_d.conf, ex_d.last_disk, ex_d.exp_health, ex_d.exp_seen = m.validate_conf({}), {}, {}, {}
+        ex_d.fan = m.Fan(ex_d.conf)
+        ex_d.state = {"expansion": [], "events": []}
+        ups, sent, temp = [], [], {"t": 28.0}
+        ex_d.up = types.SimpleNamespace(send=ups.append)
+        m.notify = lambda ev, *a, **k: sent.append(ev)
+        m.disk_temps = lambda disks, last: ({k: temp["t"] for k in disks}, [])
+        check("expansion step: full -> low", (ex_d.expansion_step(), m.read(f"{hw}/pwm1")), (None, "64"))
+        st = ex_d.state["expansion"][0]
+        check("expansion status", (st["pwm"], st["answers"], st["fan_alarm"], st["bays"][8]),
+              (64, True, False, {"device": "sdg", "temp": 28.0, "asleep": False}))
+        temp["t"] = 62.0
+        check("expansion step: too hot", (ex_d.expansion_step(), m.read(f"{hw}/pwm1")),
+              ("DX1215 disk 62°C >= 61°C", "255"))
+        temp["t"] = 28.0
+        put("fan2_alarm", 1)
+        ex_d.expansion_step(); ex_d.expansion_step(); ex_d.expansion_step()
+        check("expansion step: fan alarm", (m.read(f"{hw}/pwm1"), sent, ups), ("255", ["fan_failure"], ["3"]))
+        put("fan2_alarm", 0)
+        ex_d.expansion_step()
+        check("expansion step: alarm over", (m.read(f"{hw}/pwm1"), sent), ("64", ["fan_failure", "fans_ok"]))
+        os.unlink(f"{hw}/pwm1")                                  # reads fail: the unit is off
+        ex_d.expansion_step(); ex_d.expansion_step()
+        check("expansion step: unit off", (ex_d.state["expansion"][0]["answers"],
+              [e[1] for e in ex_d.state["events"]].count("DX1215 on ata19: does not answer"),
+              os.path.exists(f"{hw}/pwm1")), (False, 1, False))
+        put("pwm1", 64)
+        ex_d.expansion_release()
+        check("expansion fans when synohwd stops", m.read(f"{hw}/pwm1"), "255")
+        put("confirmed", 0)
+        check("unconfirmed unit left alone", m.expansion_units(), [])
+
+        # bay LEDs: only the orange ones are LED devices
+        m.PRODUCT, m.LEDS, m.PLATFORM = "DS2415+", f"{d}/leds", f"{d}/none"
+        for b in range(1, 13):
+            os.makedirs(f"{m.LEDS}/syno:orange:disk{b}")
+            put("brightness", 9, f"{m.LEDS}/syno:orange:disk{b}")
+        put("state", "offline", f"{d}/block/sdb/device/")
+        shown = {}
+        ex_d.led_step(shown, 255)
+        check("led_step DS2415+", ({b: m.read(f"{m.LEDS}/syno:orange:disk{b}/brightness") for b in (1, 2, 10)},
+              len(shown), os.path.exists(f"{m.LEDS}/syno:green:disk1")), ({1: "0", 2: "0", 10: "255"}, 12, False))
+    finally:
+        (m.SYS_BLOCK, m.BAYS, m.HWMON, m.PRODUCT, m.LEDS, m.PLATFORM, m.disk_temps, m.notify) = real
+
 # --- fan curves per model ---
 check("fan tables DS923+", m.model_fan_tables("DS923+") is m.MODEL_FAN_TABLES.get("DS923+", m.model_fan_tables("x")), True)
 check("fan tables DS920+ low disk", m.model_fan_tables("DS920+")["low"]["disk"][0], (0, 20))

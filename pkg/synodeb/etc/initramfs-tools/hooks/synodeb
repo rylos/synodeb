@@ -3,7 +3,8 @@
 # (synoboot2, 84 MB), so the initrd must stay small.
 # synology_nas (bay power, USB VBUS) is built into the kernel and starts first; here:
 #  - the drivers the root can be on even if mkinitramfs did not see them (SATA, NVMe, USB);
-#  - USB storage + vfat/nls to reach the DOM (kernel trial, synodeb-trial);
+#  - USB storage + vfat/nls to reach the DOM (kernel trial, synodeb-trial); on the DS2415+
+#    the DOM is behind the EHCI controller of the SoC, not behind xHCI;
 #  - blkid/sed for the synodeb scripts, the module blacklist;
 #  - a final cleanup of what other hooks add and the boot does not need.
 # mkinitramfs runs the hooks in /etc/initramfs-tools/hooks after all those in
@@ -13,7 +14,7 @@ prereqs() { echo "$PREREQ"; }
 case "$1" in prereqs) prereqs; exit 0 ;; esac
 . /usr/share/initramfs-tools/hook-functions
 
-manual_add_modules xhci_pci xhci_hcd usb_storage uas sd_mod \
+manual_add_modules xhci_pci xhci_hcd ehci_pci ehci_hcd usb_storage uas sd_mod \
     ahci libahci nvme vfat nls_cp437 nls_ascii wdat_wdt
 copy_exec /usr/sbin/blkid /sbin
 copy_exec /usr/bin/sed /bin

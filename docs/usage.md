@@ -84,6 +84,9 @@ sends an urgent notification with the start jobs still running: log in, look at
   duty, beeper, disk LEDs, power on after AC loss, Wake-on-LAN. The curves themselves are
   fixed. The fans go to full speed while a fan has failed, or when the CPU, an NVMe drive or a
   disk that had a temperature sensor gives no reading.
+  The fans of a DX1215 expansion unit follow the hottest disk in it: low, middle from 48 °C, full
+  from 55 °C, shutdown at 61 °C (`thermal_shutdown`); full speed on a fan alarm or with
+  `fan_mode = "full"`. `synohwd status` shows its level and disks.
   Front-panel LED brightness on a schedule, as in DSM (DS920+ and DS923+): `led_schedule` takes
   DSM's `led_brightness_schedule` string (168 characters, one per hour from Sunday 00:00:
   `0` normal, `1` reduced, `2` off) and `led_reduced_level` the reduced level (DSM's

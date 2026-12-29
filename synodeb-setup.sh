@@ -72,6 +72,15 @@ model_profile() { # model (from syno_hw_version)
         LOADER=grub2 P2FS=ext2
         CONSOLE='console=tty0 console=ttyS1,115200n8'
         ;;
+    DS2415+)
+        MODEL=DS2415+ PLATFORM=avoton TIER=wip BAYS=12
+        FAT_ID='' FAT_ID_TXT=''
+        EXT_UUID=''
+        P2UUID=''
+        P1_MIN=16000000 P2_MIN=67108864
+        LOADER=grub-legacy P2FS=vfat
+        CONSOLE='console=tty0 console=ttyS0,115200n8'
+        ;;
     DS415+)
         MODEL=DS415+ PLATFORM=avoton TIER=wip BAYS=4
         FAT_ID='' FAT_ID_TXT=''
@@ -134,7 +143,7 @@ models_of_tier() { # tier
     case "$1" in
     supported) echo 'DS920+ DS923+' ;;
     community) echo 'DS220+ DS423+ DS918+' ;;
-    wip) echo 'DS1019+ DS1522+ DS415+ DS916+' ;;
+    wip) echo 'DS1019+ DS1522+ DS2415+ DS415+ DS916+' ;;
     esac
 }
 ### boards end
