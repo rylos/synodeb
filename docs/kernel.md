@@ -73,7 +73,7 @@ kernel of its series. ZFS (`zfs-dkms`) works with the longterm series only, unti
 the newest stable branch.
 
 Since the kernels 6.18.71-29 and 7.3.11-29, modules built locally load without a signature even when
-the firmware reports Secure Boot as enabled (measured on a DS920+; the kernel marks itself as
+the firmware reports Secure Boot as enabled (measured on a DS920+, and with ZFS on a DS220+; the kernel marks itself as
 tainted, which is expected). Older kernels refuse them with "Key was rejected by service": upgrade
 the kernel.
 

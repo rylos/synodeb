@@ -15,9 +15,10 @@ is measured too: bay 1 (left) = ata2 (port 1), bay 2 = ata1 (port 0). Console on
 = ttyS1 under Debian (console=ttyS1; console=uart8250,mmio32,0xa1217000 hangs the boot, see the
 board file). No M.2. Fan curves and LED dimmer values as DSM does on this
 model (the dimmer values are those of the DS918+). Driver table `ds220plus`; leds-synology-lp3943
-registers two bays there. Runs on a user's unit with the published packages (6.18.71-28, synodeb
-4.24, #21): boot, network, both bays, fan, LEDs, power-off and power button. `synodeb-setup.sh` has
-not been tried on this model.
+registers two bays there. Runs on a user's unit with the published packages (6.18.71-29, synodeb
+4.29, #21): boot, network, both bays, fan, LEDs, power-off and power button. ZFS built by DKMS loads
+there without `efi=noruntime`, with Secure Boot reported as enabled (measured). `synodeb-setup.sh`
+has not been tried on this model.
 
 DS423+ (measured under DSM 7.4.1, BIOS M.901.00): it has the DS920+ pins (bay
 power 20-23, presence 35-38, USB VBUS 29/30), and GPIO 17 and 39/40 are set up the same way
