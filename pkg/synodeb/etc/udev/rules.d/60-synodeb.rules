@@ -15,11 +15,11 @@ SUBSYSTEM=="tty", KERNEL=="ttyS*", KERNELS=="0000:00:18.2", ATTRS{vendor}=="0x80
 # DS916+ (braswell): microcontroller on LPSS UART 2 (00:1e.4, 8086:228c); its serial console is
 # the legacy UART at I/O 0x3f8, see the DS415+ rules
 SUBSYSTEM=="tty", KERNEL=="ttyS*", KERNELS=="0000:00:1e.4", ATTRS{vendor}=="0x8086", ATTRS{device}=="0x228c", SYMLINK+="synology-up", MODE="0600"
-# DS415+ (avoton): the legacy UARTs, microcontroller on ttyS1 (I/O 0x2f8), serial console on
+# DS415+, DS2415+ (avoton): the legacy UARTs, microcontroller on ttyS1 (I/O 0x2f8), serial console on
 # ttyS0 (I/O 0x3f8). The model comes from the board file: its DMI name is a placeholder
 # (MohonPeak), or missing when the boot loader does not pass the EFI tables
-SUBSYSTEM=="tty", KERNEL=="ttyS1", ATTR{port}=="0x2F8", PROGRAM="/usr/lib/synodeb/board MODEL", RESULT=="DS415+", SYMLINK+="synology-up", MODE="0600"
-SUBSYSTEM=="tty", KERNEL=="ttyS0", ATTR{port}=="0x3F8", PROGRAM="/usr/lib/synodeb/board MODEL", RESULT=="DS415+|DS916+", SYMLINK+="synology-console"
+SUBSYSTEM=="tty", KERNEL=="ttyS1", ATTR{port}=="0x2F8", PROGRAM="/usr/lib/synodeb/board MODEL", RESULT=="DS415+|DS2415+", SYMLINK+="synology-up", MODE="0600"
+SUBSYSTEM=="tty", KERNEL=="ttyS0", ATTR{port}=="0x3F8", PROGRAM="/usr/lib/synodeb/board MODEL", RESULT=="DS415+|DS2415+|DS916+", SYMLINK+="synology-console"
 # The daemon drives the disk LEDs: no default trigger. Only on "add": the kernel sends a
 # "change" uevent on every trigger change, and without ACTION the rule would immediately
 # undo the ataN trigger set by synohwd

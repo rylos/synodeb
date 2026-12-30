@@ -37,9 +37,27 @@ check "MohonPeak + PCI" "$T/ds415" "DS415+"
 pci "$T/nodmi" 0000:00:00.0 8086 1f0c; pci "$T/nodmi" 0000:01:00.0 1095 3132
 check "no DMI, PCI only" "$T/nodmi" "DS415+"
 
-# DS2415+: MohonPeak with Marvell controllers, no SiI3132: not a DS415+, and no board file
-dmi "$T/ds2415" MohonPeak; pci "$T/ds2415" 0000:00:00.0 8086 1f0c; pci "$T/ds2415" 0000:01:00.0 1b4b 9235
-check "MohonPeak without SiI3132" "$T/ds2415" none
+# DS2415+: MohonPeak with three 88SE9215 and one 88SE9235, with and without DMI
+for t in ds2415 ds2415-nodmi; do
+    pci "$T/$t" 0000:00:00.0 8086 1f0c; pci "$T/$t" 0000:07:00.0 1b4b 9235
+    for s in 03 05 06; do pci "$T/$t" "0000:$s:00.0" 1b4b 9215; done
+done
+dmi "$T/ds2415" MohonPeak
+check "MohonPeak + Marvell" "$T/ds2415" "DS2415+"
+check "no DMI, Marvell" "$T/ds2415-nodmi" "DS2415+"
+# another Avoton board: one Marvell controller only, no SiI3132: no board file
+dmi "$T/avoton" MohonPeak; pci "$T/avoton" 0000:00:00.0 8086 1f0c; pci "$T/avoton" 0000:01:00.0 1b4b 9235
+check "MohonPeak, neither model" "$T/avoton" none
+# the DS2415+ controllers in another number: not a DS2415+
+for t in two four twoexp; do
+    dmi "$T/$t" MohonPeak; pci "$T/$t" 0000:00:00.0 8086 1f0c; pci "$T/$t" 0000:07:00.0 1b4b 9235
+    for s in 03 05; do pci "$T/$t" "0000:$s:00.0" 1b4b 9215; done
+done
+check "two 88SE9215" "$T/two" none
+for s in 06 08; do pci "$T/four" "0000:$s:00.0" 1b4b 9215; done
+check "four 88SE9215" "$T/four" none
+pci "$T/twoexp" 0000:06:00.0 1b4b 9215; pci "$T/twoexp" 0000:08:00.0 1b4b 9235
+check "two 88SE9235" "$T/twoexp" none
 # no DMI and only one of the PCI devices: not a DS415+
 pci "$T/half" 0000:01:00.0 1095 3132
 check "no DMI, SiI3132 only" "$T/half" none

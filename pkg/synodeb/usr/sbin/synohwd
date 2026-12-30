@@ -1,5 +1,6 @@
 #!/usr/bin/python3 -I
-"""synohwd — Synology NAS hardware daemon for Debian (DS920+, DS923+, DS423+, DS220+, DS918+; DS1522+, DS415+, DS1019+, DS916+ wip).
+"""synohwd — Synology NAS hardware daemon for Debian (DS920+, DS923+, DS423+, DS220+, DS918+; DS1522+, DS415+, DS2415+,
+DS1019+, DS916+ wip), and the fans of an expansion unit (DX1215).
 
 Takes over the hardware management DSM does, using the front-panel microcontroller
 (uP: on the DS923+ the AMD UART at MMIO 0xFEDCA000, AMDI0020:01; on the DS920+ LPSS
@@ -228,6 +229,22 @@ MODEL_FAN_TABLES = {
             "nic": FAN_TABLES["low"]["nic"], "nic_shutdown": FAN_TABLES["low"]["nic_shutdown"],
         },
     },
+    # DS2415+ (as DSM does on this model): DUAL_MODE_HIGH/LOW, the same CPU curve in both; no M.2
+    # and no NIC sensor, "nvme" and "nic" as for the DS415+
+    "DS2415+": {
+        "high": {
+            "disk": [(0, 20), (41, 40), (45, 70), (49, 99)], "disk_shutdown": 61,
+            "nvme": FAN_TABLES["high"]["nvme"], "nvme_shutdown": FAN_TABLES["high"]["nvme_shutdown"],
+            "cpu": [(0, 20), (65, 70), (85, 99)], "cpu_shutdown": 95,
+            "nic": FAN_TABLES["high"]["nic"], "nic_shutdown": FAN_TABLES["high"]["nic_shutdown"],
+        },
+        "low": {
+            "disk": [(0, 20), (46, 40), (50, 70), (54, 99)], "disk_shutdown": 61,
+            "nvme": FAN_TABLES["low"]["nvme"], "nvme_shutdown": FAN_TABLES["low"]["nvme_shutdown"],
+            "cpu": [(0, 20), (65, 70), (85, 99)], "cpu_shutdown": 95,
+            "nic": FAN_TABLES["low"]["nic"], "nic_shutdown": FAN_TABLES["low"]["nic_shutdown"],
+        },
+    },
     # DS916+, as DSM does on this model: DUAL_MODE_HIGH/LOW, the same CPU curve in both; no M.2 and
     # no NIC sensor, "nvme" and "nic" as for the DS415+
     "DS916+": {
@@ -273,6 +290,10 @@ MODEL_BAYS = {
     # bays 1-2 on the SoC SATA 00:18.0 (6 Gbps), bays 3-4 on ports 0, 1 of 00:17.0 (3 Gbps);
     # measured under DSM (#16). The SiI3132 behind 00:01.0 is not a bay
     "DS415+": {1: ("00:18.0", 0), 2: ("00:18.0", 1), 3: ("00:17.0", 0), 4: ("00:17.0", 1)},
+    # four bays on each of three Marvell 88SE9215, in PCI order (behind 00:01.0, 00:02.0 and
+    # 00:03.0); the 88SE9235 behind 00:04.0 is the expansion port. Bays 1 and 10 checked with a disk
+    "DS2415+": {4 * c + p + 1: (root, p)
+                for c, root in enumerate(("00:01.0", "00:02.0", "00:03.0")) for p in range(4)},
     # bays 1-2 on Marvell 88SE9215 ports 0, 1 (behind 00:1c.2; port 2 is the eSATA), bays 3-4
     # on the SoC SATA 00:13.0 (DSM's sata_remap; checked with a disk in each bay, #30)
     "DS916+": {1: ("00:1c.2", 0), 2: ("00:1c.2", 1), 3: ("00:13.0", 0), 4: ("00:13.0", 1)},
@@ -280,6 +301,19 @@ MODEL_BAYS = {
 # Fans with a tachometer, per model (the kernel publishes fan1 [and fan2]). Models not listed: 2.
 # DS220+: one fan; a second one read as missing would count as a fan failure every cycle.
 MODEL_FANS = {"DS220+": 1}
+# Models whose green bay LEDs are driven by the SATA controllers (link and activity), not by
+# software: only the orange ones exist as LED devices.
+HW_GREEN_LEDS = ("DS2415+",)
+# Expansion units: hwmon "synology_<model>" of the kernel driver synology_eunit_9705. Fan level by
+# the hottest disk of the unit as (threshold °C, pwm1: 64 low, 128 middle, 255 full), as DSM does
+# with this unit, the same in the quiet and the cool mode. bays_per_pmp: bay = bays_per_pmp * EMID
+# + SCSI channel + 1. Only units with a table here, and confirmed on hardware by the driver.
+EXPANSION_UNITS = {
+    "DX1215": {"disk": [(0, 64), (48, 128), (55, 255)], "disk_shutdown": 61, "bays_per_pmp": 3},
+}
+PWM_LOW, PWM_MIDDLE, PWM_FULL = 64, 128, 255
+PWM_NAMES = {PWM_LOW: "low", PWM_MIDDLE: "middle", PWM_FULL: "full"}
+HWMON = "/sys/class/hwmon"
 # M.2 slot -> PCIe root port of its NVMe controller, per model (in DSM's order,
 # as /usr/lib/synodeb/nvme-power-limit). The nvmeX names do not follow the slots (they can
 # swap between boots). Models not listed get no slot map: better none than a wrong one.
@@ -296,9 +330,9 @@ MODEL_M2 = {
 }
 # The RTC that powers the NAS on (its wakealarm is the scheduled power-on): the S-35390A
 # (I2C client at 0x30) unless listed here by the name of its driver. DS415+: the CMOS RTC,
-# whose alarm wakes the board through ACPI. DS916+: the CMOS RTC is the only one under DSM
-# (its wake alarm is not checked yet).
-MODEL_WAKE_RTC = {"DS415+": "rtc_cmos", "DS916+": "rtc_cmos"}
+# whose alarm wakes the board through ACPI. DS2415+ and DS916+: the CMOS RTC is the only one under DSM
+# (on the DS916+ its wake alarm is not checked yet).
+MODEL_WAKE_RTC = {"DS415+": "rtc_cmos", "DS2415+": "rtc_cmos", "DS916+": "rtc_cmos"}
 DMI_PRODUCT = "/sys/class/dmi/id/product_name"
 BOARD = "/usr/lib/synodeb/board"
 # Front-panel LED dimmer, per model, as DSM does: its I2C bus (by the name
@@ -767,7 +801,7 @@ class MicroP:
 
 def hwmon_by_name(name):
     out = []
-    for d in glob.glob("/sys/class/hwmon/hwmon*"):
+    for d in glob.glob(f"{HWMON}/hwmon*"):
         if read(f"{d}/name") == name:
             out.append(d)
     return out
@@ -850,44 +884,93 @@ def disk_asleep(dev):
     return m.group(1) in ("standby", "sleeping")
 
 
-def sensors(bays, last_disk=None):
-    """Temperatures; a spun-down bay disk keeps its last known value (no wake-up)."""
-    last_disk = {} if last_disk is None else last_disk
-    s = {"cpu": None, "disk": {}, "nvme": {}, "nic": {}, "asleep": []}
-    nosensor = []
-    for d in hwmon_by_name("k10temp"):            # AMD (r1000)
-        t = hwmon_temp(d, "Tctl")
-        s["cpu"] = hwmon_temp(d) if t is None else t
-    for d in hwmon_by_name("coretemp"):           # Intel (geminilake): the package sensor
-        t = hwmon_temp(d, "Package id 0")
-        s["cpu"] = hwmon_temp(d) if t is None else t
-    for bay, dev in bays.items():
-        key = f"bay{bay}"
+def disk_temps(disks, last_disk):
+    """({key: °C or None}, [keys asleep]) of {key: 'sdX'}. A spun-down disk keeps its last known
+    value (no wake-up); None = awake without a reading. last_disk is updated."""
+    temps, asleep, nosensor = {}, [], []
+    for key, dev in disks.items():
         if disk_asleep(dev):
-            s["asleep"].append(key)
+            asleep.append(key)
             if last_disk.get(key) is not None:
-                s["disk"][key] = last_disk[key]
+                temps[key] = last_disk[key]
             continue
         hw = glob.glob(f"{SYS_BLOCK}/{dev}/device/hwmon/hwmon*")       # drivetemp
         if not hw and key not in last_disk:
             nosensor.append(key)                # never had a sensor (SSD without SCT...)
             continue
-        s["disk"][key] = None                   # sensor gone or unreadable (fail-safe)
+        temps[key] = None                       # sensor gone or unreadable (fail-safe)
         for d in hw:
             t = hwmon_temp(d)
-            s["disk"][key] = t
+            temps[key] = t
             if t is not None:
                 last_disk[key] = t
     # a disk drivetemp does not support is left out (the other sensors drive the fans), but
     # without the drivetemp module every awake disk counts as unread
     if nosensor and not os.path.isdir(DRIVETEMP):
         for key in nosensor:
-            s["disk"][key] = None
+            temps[key] = None
     else:
         for key in nosensor:
             if key not in NO_SENSOR_LOGGED:
                 NO_SENSOR_LOGGED.add(key)
                 log.info("%s: no temperature sensor (drivetemp), not counted for the fans", key)
+    return temps, asleep
+
+
+def expansion_units():
+    """[{key, model, dir, disks: {bay: 'sdX'}}] of the expansion units whose fans synohwd sets."""
+    units = []
+    for d in sorted(glob.glob(f"{HWMON}/hwmon*")):
+        model = read(f"{d}/unit_name")
+        spec = EXPANSION_UNITS.get(model)
+        if not spec or read(f"{d}/name") != f"synology_{model.lower()}" or read(f"{d}/confirmed") != "1":
+            continue
+        emid = {int(a): int(e) for a, e in re.findall(r"^ata(\d+) (\d+)$", read(f"{d}/pmps", ""), re.M)}
+        if not emid:
+            continue
+        disks = {}
+        for blk in glob.glob(f"{SYS_BLOCK}/sd*"):
+            m = re.search(r"/ata(\d+)/(?:.*/)?target\d+:(\d+):\d+/", os.path.realpath(f"{blk}/device") + "/")
+            if m and int(m.group(1)) in emid and int(m.group(2)) < spec["bays_per_pmp"]:
+                bay = spec["bays_per_pmp"] * emid[int(m.group(1))] + int(m.group(2)) + 1
+                disks[bay] = os.path.basename(blk)
+        units.append({"key": f"{model} on ata{min(emid)}", "model": model, "dir": d,
+                      "disks": dict(sorted(disks.items()))})
+    return units
+
+
+def expansion_level(fan, unit, temps, asleep, alarm):
+    """(pwm1, why, critical reason or None) for one expansion unit. alarm: a fan alarm is set or
+    cannot be read. The fans are never stopped."""
+    spec = EXPANSION_UNITS[unit["model"]]
+    known = [t for t in temps.values() if t is not None]
+    pwm, why, critical = PWM_MIDDLE, "no disk temperature", None
+    if known:
+        pwm, why = fan.step(unit["key"], max(known), spec["disk"]), "disk temperature"
+        if max(known) >= spec["disk_shutdown"]:
+            critical = f"{unit['model']} disk {max(known):.0f}°C >= {spec['disk_shutdown']}°C"
+    elif asleep:
+        pwm, why = PWM_LOW, "disks asleep"
+    if None in temps.values() and pwm < PWM_MIDDLE:
+        pwm, why = PWM_MIDDLE, "a disk without a reading"
+    if alarm:
+        pwm, why = PWM_FULL, "fan alarm"
+    elif fan.conf["fan_mode"] == "full":
+        pwm, why = PWM_FULL, "fan_mode full"
+    return pwm, why, critical
+
+
+def sensors(bays, last_disk=None):
+    """Temperatures; a spun-down bay disk keeps its last known value (no wake-up)."""
+    last_disk = {} if last_disk is None else last_disk
+    s = {"cpu": None, "disk": {}, "nvme": {}, "nic": {}, "asleep": []}
+    for d in hwmon_by_name("k10temp"):            # AMD (r1000)
+        t = hwmon_temp(d, "Tctl")
+        s["cpu"] = hwmon_temp(d) if t is None else t
+    for d in hwmon_by_name("coretemp"):           # Intel (geminilake): the package sensor
+        t = hwmon_temp(d, "Package id 0")
+        s["cpu"] = hwmon_temp(d) if t is None else t
+    s["disk"], s["asleep"] = disk_temps({f"bay{b}": dev for b, dev in bays.items()}, last_disk)
     nvme_hw = hwmon_by_name("nvme")
     for d in nvme_hw:
         dev = os.path.basename(os.path.realpath(f"{d}/device"))
@@ -1016,7 +1099,9 @@ class Daemon:
         self.fan = Fan(self.conf)
         self.thermal = Thermal()
         self.fan_health = FanHealth()
-        self.state = {"fan_duty": None, "fans": [], "fan_fail": False,
+        self.exp_health = {}                    # expansion unit -> FanHealth
+        self.exp_seen = {}                      # expansion unit -> what was last logged
+        self.state = {"fan_duty": None, "fans": [], "fan_fail": False, "expansion": [],
                       "up_current": None, "status_led": None, "events": []}
         self.dimmer = MODEL_LED_DIMMER.get(PRODUCT)
         d = self.dimmer
@@ -1119,6 +1204,68 @@ class Daemon:
             notify("fans_ok", "fans ok again", "", "normal")
         self.state["fan_fail"] = fail
 
+    def expansion_step(self):
+        """Fans of the expansion units; returns a critical reason (a disk too hot) or None. The
+        level is read back from the unit, so a unit that comes back is set again."""
+        critical, shown = None, []
+        for u in expansion_units():
+            key, d = u["key"], u["dir"]
+            names = {f"{key} bay{b}": dev for b, dev in u["disks"].items()}
+            temps, asleep = disk_temps(names, self.last_disk)
+            alarms = [int_or_none(read(f"{d}/{os.path.basename(p)}"))
+                      for p in sorted(glob.glob(f"{d}/fan*_alarm"))]
+            now = int_or_none(read(f"{d}/pwm1"))
+            answers = now is not None
+            pwm, why, crit = expansion_level(self.fan, u, temps, asleep, any(a != 0 for a in alarms))
+            critical = critical or crit
+            if answers and now != pwm:
+                if write(f"{d}/pwm1", pwm):
+                    log.info("%s: fans %s (%s)", key, PWM_NAMES[pwm], why)
+                    now = pwm
+                elif self.exp_seen.get(key) != "write":
+                    log.warning("%s: the fan level cannot be set", key)
+                    self.exp_seen[key] = "write"
+            if answers and now == pwm:
+                self.exp_seen.pop(key, None)
+            elif not answers and self.exp_seen.get(key) != "silent":
+                self.note(f"{key}: does not answer")
+                self.exp_seen[key] = "silent"
+            health = self.exp_health.setdefault(key, FanHealth())
+            was = getattr(health, "failed", False)
+            health.failed = answers and health.update(alarms, time.monotonic())
+            if health.failed and not was:
+                self.note(f"{key}: fan alarm")
+                notify("fan_failure", f"{u['model']}: fan failure", "fan alarm of the expansion unit, "
+                       "its fans are at full speed", "urgent", source="expansion", fan=u["model"])
+                if self.conf["beep_on_error"]:
+                    self.up.send("3")
+            elif was and answers and not health.failed:
+                self.note(f"{key}: fans ok")
+                notify("fans_ok", f"{u['model']}: fans ok again", "", "normal")
+            shown.append({"model": u["model"], "unit": key, "answers": answers, "pwm": now,
+                          "why": why, "fan_alarm": health.failed,
+                          "bays": {b: {"device": dev, "temp": temps.get(f"{key} bay{b}"),
+                                       "asleep": f"{key} bay{b}" in asleep}
+                                   for b, dev in u["disks"].items()}})
+        self.state["expansion"] = shown
+        return critical
+
+    def expansion_release(self):
+        """Nobody sets the expansion fans after synohwd: full speed, or middle when the NAS is
+        going down (the unit has its own power supply and stays on, its disks idle)."""
+        try:
+            r = subprocess.run(["systemctl", "is-system-running"], capture_output=True, text=True,
+                               timeout=5, check=False)
+            down = r.stdout.strip() == "stopping"
+        except (OSError, subprocess.SubprocessError):
+            down = False
+        for u in expansion_units():
+            pwm = PWM_MIDDLE if down else PWM_FULL
+            if write(f"{u['dir']}/pwm1", pwm):
+                log.info("%s: fans %s (synohwd stops)", u["key"], PWM_NAMES[pwm])
+            else:
+                log.error("%s: the fan level cannot be set", u["key"])
+
     def control_loop(self):
         while not self.stop.is_set():
             self.bays = bay_block_devices()
@@ -1130,8 +1277,10 @@ class Daemon:
                 log.info("fan duty %d%%", duty)
                 self.state["fan_duty"] = duty
             self.publish_pwm()
+            critical = self.expansion_step() or critical
             self.read_current()
-            problem = self.state["fan_fail"] or self.raid_degraded()
+            problem = self.state["fan_fail"] or self.raid_degraded() \
+                or any(u["fan_alarm"] for u in self.state["expansion"])
             self.set_status(";" if problem else "8")
             if critical:
                 log.warning("over the shutdown threshold: %s", critical)
@@ -1148,9 +1297,11 @@ class Daemon:
     def write_status(self, s):
         bays = {}
         for n in sorted(BAYS):
-            # no bayN_present without a presence pin (DS415+ bay 4): a disk found there is present
+            # no bayN_present without a presence pin (DS415+ bay 4, DS2415+): a disk found there is
+            # present; no bayN_power without a power switch (DS2415+): on with a disk, else not known
+            power = read(f"{PLATFORM}/bay{n}_power")
             bays[n] = {"present": read(f"{PLATFORM}/bay{n}_present") == "1" or bool(self.bays.get(n)),
-                       "power": read(f"{PLATFORM}/bay{n}_power") == "1",
+                       "power": (True if self.bays.get(n) else None) if power is None else power == "1",
                        "device": self.bays.get(n)}
         data = {"model": PRODUCT, "time": time.strftime("%F %T"), "epoch": int(time.time()),
                 "period": self.conf["fan_period"], "sensors": s, "bays": bays,
@@ -1205,6 +1356,8 @@ class Daemon:
         non-zero value keeps it, so dimming (led_brightness < 255) also works with the
         activity trigger."""
         trig, green, orange = target
+        if PRODUCT in HW_GREEN_LEDS:
+            return self.led(bay, "orange", on if orange else 0)
         g = f"{LEDS}/syno:green:disk{bay}"
         if trig != "none" and trig not in read(f"{g}/trigger", "").replace("[", " ").replace("]", " ").split():
             log.warning("LED trigger %s missing (kernel without CONFIG_ATA_LEDS?): "
@@ -1433,6 +1586,7 @@ class Daemon:
         """On every exit, also a crash: fans at full speed first, then the power-off setup.
         'C' (reboot) and '1' (power off) are sent by the kernel at the very end."""
         self.up.fail_safe()
+        self.expansion_release()
         for step in (self.prepare_poweroff,
                      lambda: self.up.send("t"),   # fan-fail check off: fans stop at power-off
                      lambda: self.up.send("5"),   # shutting down: power LED blinks
@@ -1507,8 +1661,13 @@ def print_status(d):
         t = s["disk"].get(f"bay{n}")
         sleep = "  standby" if f"bay{n}" in s.get("asleep", []) else ""
         print(f"bay {n}        {'disk' if b['present'] else 'empty'}  "
-              f"power {'on' if b['power'] else 'off'}  {b['device'] or ''}  "
+              f"{'' if b['power'] is None else 'power on  ' if b['power'] else 'power off  '}{b['device'] or ''}  "
               f"{deg(t) if b['device'] else ''}{sleep}")
+    for u in d.get("expansion", []):
+        level = PWM_NAMES.get(u["pwm"], "?") if u["answers"] else "not answering"
+        print(f"{u['model']:12} fans {level} ({u['why']}){'  FAN ALARM' if u['fan_alarm'] else ''}")
+        for n, b in u["bays"].items():
+            print(f"  bay {n:<7} {b['device']}  {deg(b['temp'])}{'  standby' if b['asleep'] else ''}")
     for n, sl in d.get("m2", {}).items():
         t = s["nvme"].get(sl["controller"]) if sl["controller"] else None
         print(f"M.2 slot {n}   {'nvme' if sl['present'] else 'empty'}  {sl['device'] or ''}  "

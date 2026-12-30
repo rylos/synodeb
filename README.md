@@ -38,6 +38,7 @@ This project is not affiliated with, endorsed or supported by Synology Inc. "Syn
 | DS1522+ | AMD Ryzen R1600 | work in progress: installed by users, last checks open |
 | DS918+ | Intel Celeron J3455 | community: tested on the hardware by users |
 | DS415+ | Intel Atom C2538 | work in progress: installed by a user, last checks open |
+| DS2415+ | Intel Atom C2538 | work in progress: installed on a user's unit, boots from the DOM |
 | DS220+ | Intel Celeron J4025 | community: tested on the hardware by a user (installer not tried yet) |
 | DS1019+ | Intel Celeron J3455 | work in progress: not tried on a unit yet |
 | DS916+ | Intel Pentium N3710 | work in progress: runs on a user's unit, but it restarted by itself with four disks ([#31](https://github.com/rylos/synodeb/pull/31)), cause not known yet |
@@ -152,7 +153,8 @@ warns once about the certificate). Problems with rynas go to
   volumes instead.
 - ZFS only with the longterm kernel; if its modules are refused, see
   [Headers and modules](docs/kernel.md#headers-and-modules).
-- Expansion units (DX517 and others): experimental driver, not confirmed on these models.
+- Expansion units: the DX1215 works on the DS2415+ (fans by the temperature of its disks, fan
+  alarms, bay LEDs). DX517 and others: experimental driver, not confirmed.
 - The NAS is reached over the network only; the serial console is for debugging.
 
 Problems go to the [issues](https://github.com/rylos/synodeb/issues), questions and ideas to the

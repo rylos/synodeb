@@ -66,6 +66,17 @@
  * before loading igb (low 500 ms, then high), and the line stays requested
  * so that the cache keeps it high.
  *
+ * The DS2415+ (platform avoton, Atom C2538, twelve bays) has the same
+ * placeholder DMI names as the DS415+: it is told by the Avoton host bridge
+ * with three Marvell 88SE9215 (the bays) and one 88SE9235 (the expansion
+ * port), and no SiI3132. Of the DS415+ GPIO table only the fan tachometers (11
+ * and 12) apply: its bays are powered without any GPIO, no presence pin is
+ * known, and its NIC PHYs are not held in reset. It shares the CMOS RTC, the
+ * microcontroller on the legacy UART at I/O 0x2F8 and the NICs with a
+ * placeholder MAC address (four igb ports: the macs= list gives theirs, in PCI
+ * order). The bay LEDs have their own driver (synology_leds_9215), as they
+ * belong to the SATA controllers.
+ *
  * The DS916+ (platform braswell, Pentium N3710) has all its GPIOs on the north
  * community of the SoC, INT33FF:01 (see ds916_gpios). Its kernel (pinctrl-cherryview)
  * numbers the lines of a community by pad, with gaps (0-8, 15-27, 30-41, 45-56,
@@ -422,7 +433,7 @@ enum syno_up { UP_AMD, UP_LPSS, UP_PIO };
 
 struct syno_model {
 	const char *name;
-	unsigned int bays;		/* at most MAX_BAYS */
+	unsigned int bays;		/* bays with GPIOs, at most MAX_BAYS */
 	const char *spinup_groups;	/* DSM's spin-up groups */
 	unsigned int spinup_delay;	/* DSM's seconds between them */
 	struct gpiod_lookup_table *gpios;
@@ -539,6 +550,31 @@ static const struct syno_model ds220plus = {
 
 /* DSM: eth0 (LAN 1) is 00:14.0, eth1 (LAN 2) is 00:14.1 (PCI order, as their placeholder MACs) */
 static const char * const ds415_nics[] = { "0000:00:14.0", "0000:00:14.1", NULL };
+
+/* the four ports in PCI order */
+static const char * const ds2415_nics[] = {
+	"0000:00:14.0", "0000:00:14.1", "0000:00:14.2", "0000:00:14.3", NULL
+};
+
+/* DS2415+: the fan tachometers, on the pins of the DS415+; no bay power or presence GPIOs */
+static struct gpiod_lookup_table ds2415plus_gpios = {
+	.dev_id = DRV_NAME,
+	.table = {
+		GPIO_LOOKUP_IDX(ICH_GPIO, 11, "fan-tach", 0, GPIO_ACTIVE_HIGH),
+		GPIO_LOOKUP_IDX(ICH_GPIO, 12, "fan-tach", 1, GPIO_ACTIVE_HIGH),
+		{ }
+	},
+};
+
+static const struct syno_model ds2415plus = {
+	.name = "DS2415+",
+	.bays = 0,
+	.spinup_groups = "",
+	.gpios = &ds2415plus_gpios,
+	.gpio_chip = ICH_GPIO,
+	.up = UP_PIO,
+	.nics = ds2415_nics,
+};
 
 static const struct syno_model ds415plus = {
 	.name = "DS415+",
@@ -1732,10 +1768,21 @@ static const struct dmi_system_id syno_dmi[] = {
 };
 MODULE_DEVICE_TABLE(dmi, syno_dmi);
 
+static unsigned int __init syno_count_pci(unsigned int vendor, unsigned int device)
+{
+	struct pci_dev *pdev = NULL;
+	unsigned int n = 0;
+
+	while ((pdev = pci_get_device(vendor, device, pdev)))
+		n++;
+	return n;
+}
+
 /*
- * DS415+: the DMI product name is a placeholder ("MohonPeak", as on the
- * DS2415+), or missing when the boot loader passes no EFI tables. The Avoton
- * host bridge with the SiI3132 tells it (the DS2415+ has a Marvell 88SE92xx).
+ * DS415+ and DS2415+: the DMI product name is a placeholder ("MohonPeak"), or
+ * missing when the boot loader passes no EFI tables. The Avoton host bridge
+ * with the SATA controllers tells them: a SiI3132 on the DS415+, three Marvell
+ * 88SE9215 and one 88SE9235 on the DS2415+.
  */
 static const struct syno_model * __init syno_avoton_model(void)
 {
@@ -1743,11 +1790,13 @@ static const struct syno_model * __init syno_avoton_model(void)
 
 	if (product && strcmp(product, "MohonPeak"))
 		return NULL;
-	if (pci_dev_present((const struct pci_device_id[]){
-			{ PCI_DEVICE(PCI_VENDOR_ID_INTEL, 0x1f0c) }, { } }) &&
-	    pci_dev_present((const struct pci_device_id[]){
-			{ PCI_DEVICE(0x1095, 0x3132) }, { } }))
+	if (!syno_count_pci(PCI_VENDOR_ID_INTEL, 0x1f0c))
+		return NULL;
+	if (syno_count_pci(0x1095, 0x3132))
 		return &ds415plus;
+	if (syno_count_pci(PCI_VENDOR_ID_MARVELL_EXT, 0x9215) == 3 &&
+	    syno_count_pci(PCI_VENDOR_ID_MARVELL_EXT, 0x9235) == 1)
+		return &ds2415plus;
 	return NULL;
 }
 
@@ -1819,5 +1868,5 @@ err_table:
 module_init(syno_init);
 
 MODULE_AUTHOR("Marco Ziliani <508111+rylos@users.noreply.github.com>");
-MODULE_DESCRIPTION("Synology NAS platform (DS923+, DS1522+, DS920+, DS423+, DS918+, DS1019+, DS415+, DS916+): bays, USB VBUS, fans, RTC/LED devices, microcontroller shutdown");
+MODULE_DESCRIPTION("Synology NAS platform (DS923+, DS1522+, DS920+, DS423+, DS918+, DS1019+, DS415+, DS2415+, DS916+): bays, USB VBUS, fans, RTC/LED devices, microcontroller shutdown");
 MODULE_LICENSE("GPL");
