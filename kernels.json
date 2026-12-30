@@ -1,6 +1,6 @@
 {
  "format": 1,
- "generated": "2026-12-30T00:24:09Z",
+ "generated": "2026-12-30T00:57:31Z",
  "series": {
   "longterm": {
    "branch": "6.18",
@@ -13,12 +13,28 @@
  },
  "kernels": [
   {
+   "release": "7.3.11-30-synodeb",
+   "series": "stable",
+   "upstream": "7.3.11",
+   "package": "linux-image-7.3.11-30-synodeb",
+   "version": "7.3.11-30",
+   "published": "2026-12-30T00:57:31Z",
+   "available": true,
+   "changelog": "https://cdn.kernel.org/pub/linux/kernel/v7.x/ChangeLog-7.3.11",
+   "previous": "7.3.11-29-synodeb",
+   "changes": [
+    "DS2415+ (avoton, wip): fan tachometers on GPIO 11 and 12; its controllers are counted",
+    "DS2415+ (avoton, wip): model, bay LEDs, fans of the DX1215; synodeb 4.30"
+   ],
+   "cves": []
+  },
+  {
    "release": "6.18.71-30-synodeb",
    "series": "longterm",
    "upstream": "6.18.71",
    "package": "linux-image-6.18.71-30-synodeb",
    "version": "6.18.71-30",
-   "published": "2026-12-30T00:24:09Z",
+   "published": "2026-12-30T00:57:31Z",
    "available": true,
    "changelog": "https://cdn.kernel.org/pub/linux/kernel/v6.x/ChangeLog-6.18.71",
    "previous": "6.18.71-29-synodeb",
@@ -69,7 +85,7 @@
    "package": "linux-image-7.3.11-28-synodeb",
    "version": "7.3.11-28",
    "published": "2026-12-23T16:41:29Z",
-   "available": true,
+   "available": false,
    "changelog": "https://cdn.kernel.org/pub/linux/kernel/v7.x/ChangeLog-7.3.11",
    "previous": "7.3.10-27-synodeb",
    "changes": [
