@@ -33,9 +33,9 @@ umask 022
 VERSION=1
 BASE_URL=https://rylos.github.io/synodeb
 # installer files of this version of the script (updated by tools/publish.sh)
-INSTALLER_DIR=installer/6.18.71-29-synodeb
-SHA_VMLINUZ=4562a13b9caf6f68e45ddd29443ef8999193eb752d557ee45fe5fa81a2121aad
-SHA_INSTALLER=a69f26dfa83e230406f70c486cc07125a217adb9541ab07650e87dc971a883c2
+INSTALLER_DIR=installer/6.18.71-30-synodeb
+SHA_VMLINUZ=2c8f7bf316f81dbe2ba33ee25097528be74856030ed72d4f8f33dfd7ab2ab81f
+SHA_INSTALLER=956a28870bb5514aaff3eadb336a59edd4ea30a79d830301a293f627541e488c
 
 P1=${SYNOBOOT1:-/dev/synoboot1}      # overridable for tests only
 P2=${SYNOBOOT2:-/dev/synoboot2}
@@ -71,6 +71,15 @@ model_profile() { # model (from syno_hw_version)
         P1_MIN=16777216 P2_MIN=67108864
         LOADER=grub2 P2FS=ext2
         CONSOLE='console=tty0 console=ttyS1,115200n8'
+        ;;
+    DS2415+)
+        MODEL=DS2415+ PLATFORM=avoton TIER=wip BAYS=12
+        FAT_ID='' FAT_ID_TXT=''
+        EXT_UUID=''
+        P2UUID=''
+        P1_MIN=16000000 P2_MIN=67108864
+        LOADER=grub-legacy P2FS=vfat
+        CONSOLE='console=tty0 console=ttyS0,115200n8'
         ;;
     DS415+)
         MODEL=DS415+ PLATFORM=avoton TIER=wip BAYS=4
@@ -134,7 +143,7 @@ models_of_tier() { # tier
     case "$1" in
     supported) echo 'DS920+ DS923+' ;;
     community) echo 'DS220+ DS423+ DS918+' ;;
-    wip) echo 'DS1019+ DS1522+ DS415+ DS916+' ;;
+    wip) echo 'DS1019+ DS1522+ DS2415+ DS415+ DS916+' ;;
     esac
 }
 ### boards end
