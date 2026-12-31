@@ -154,8 +154,7 @@ warns once about the certificate). Problems with rynas go to
 - ZFS only with the longterm kernel; if its modules are refused, see
   [Headers and modules](docs/kernel.md#headers-and-modules).
 - Expansion units: the DX1215 works on the DS2415+ (fans by the temperature of its disks, fan
-  alarms, bay LEDs), the DX517 on the DS918+ (tray LEDs checked, fan levels not yet). Others: experimental
-  driver, not confirmed.
+  alarms, bay LEDs), the DX517 on the DS918+. Others: experimental driver, not confirmed.
 - The NAS is reached over the network only; the serial console is for debugging.
 
 Problems go to the [issues](https://github.com/rylos/synodeb/issues), questions and ideas to the

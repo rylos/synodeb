@@ -78,10 +78,15 @@ on a DS918+ (#15):
   power-on state (0x3a0 0, 0x3a4 0x107c0, 0x3ac 0) until the driver sets it up; until then the
   tray LEDs are off. Set up, they are green and blink with activity.
 - `pages` after the set-up: `15 00 f0 01 01` (no fan alarm, fans at the middle level).
+- The fans follow the three levels (last byte 00 full, 01 middle, 02 low), and the orange LEDs
+  1-5 light up in tray order.
+
+These were measured with the module parameters `ports`, `unconfirmed_writes=1` and
+`setup_unidentified=1`. The driver now needs none of them; that automatic start, and the fan
+levels set by `synohwd`, have not run on a unit yet.
 
 Fan levels, as DSM does with this unit: low, middle from 48 °C, full from 58 °C, by the hottest
-disk of the unit; shutdown at 61 °C. To check on a unit: that the fans follow the level, and
-the tray of each orange LED.
+disk of the unit; shutdown at 61 °C.
 
 ## DS1019+
 
