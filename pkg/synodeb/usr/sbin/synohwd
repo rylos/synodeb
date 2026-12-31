@@ -310,6 +310,7 @@ HW_GREEN_LEDS = ("DS2415+",)
 # + SCSI channel + 1. Only units with a table here, and confirmed on hardware by the driver.
 EXPANSION_UNITS = {
     "DX1215": {"disk": [(0, 64), (48, 128), (55, 255)], "disk_shutdown": 61, "bays_per_pmp": 3},
+    "DX517": {"disk": [(0, 64), (48, 128), (58, 255)], "disk_shutdown": 61, "bays_per_pmp": 5},
 }
 PWM_LOW, PWM_MIDDLE, PWM_FULL = 64, 128, 255
 PWM_NAMES = {PWM_LOW: "low", PWM_MIDDLE: "middle", PWM_FULL: "full"}

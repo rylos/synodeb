@@ -673,6 +673,17 @@ with tempfile.TemporaryDirectory() as d:
         put("pwm1", 64)
         ex_d.expansion_release()
         check("expansion fans when synohwd stops", m.read(f"{hw}/pwm1"), "255")
+        # DX517: one PMP, five bays on channels 0-4, FULL from 58 °C
+        for fn, v in (("name", "synology_dx517"), ("unit_name", "DX517"), ("pmps", "ata21 0")):
+            put(fn, v)
+        os.makedirs(f"{d}/block/sdh")
+        os.makedirs(f"{ex}/ata21/host21/target21:4:0/21:4:0:0")
+        os.symlink(f"{ex}/ata21/host21/target21:4:0/21:4:0:0", f"{d}/block/sdh/device")
+        check("expansion unit DX517", m.expansion_units(),
+              [{"key": "DX517 on ata21", "model": "DX517", "dir": hw, "disks": {2: "sdg", 5: "sdh"}}])
+        check("expansion level: DX517", [m.expansion_level(m.Fan(m.validate_conf({})), {"key": "k", "model": "DX517"},
+              {"a": t}, [], False)[::2] for t in (47.0, 48.0, 57.0, 58.0, 61.0)],
+              [(64, None), (128, None), (128, None), (255, None), (255, "DX517 disk 61°C >= 61°C")])
         put("confirmed", 0)
         check("unconfirmed unit left alone", m.expansion_units(), [])
 

@@ -183,7 +183,7 @@ static void test_table(void)
 		}
 		EXPECT(t->bays == want[i][1] && t->pmps == want[i][2] && t->fans == want[i][3],
 		       "%s: bays %u pmps %u fans %u", t->name, t->bays, t->pmps, t->fans);
-		EXPECT(t->confirmed == (t->id == 0x13), "%s confirmed %d", t->name, t->confirmed);
+		EXPECT(t->confirmed == (t->id == 0x13 || t->id == 0x15), "%s confirmed %d", t->name, t->confirmed);
 	}
 	for (i = 0; i < EU_NTYPES; i++) {
 		const struct eu_type *t = &eu_types[i];
@@ -421,7 +421,7 @@ static void test_policy(void)
 	for (i = 0; i < EU_NTYPES; i++) {
 		const struct eu_type *t = &eu_types[i];
 
-		EXPECT(eu_type_writable(t, false) == (t->id == 0x13), "%s writable by default", t->name);
+		EXPECT(eu_type_writable(t, false) == (t->id == 0x13 || t->id == 0x15), "%s writable by default", t->name);
 		EXPECT(eu_type_writable(t, true), "%s writable with the parameter", t->name);
 	}
 	EXPECT(!eu_type_writable(NULL, true), "unknown unit writable");

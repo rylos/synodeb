@@ -78,5 +78,5 @@ low-power H.264 encoder needs. Measured on a DS920+ with 7.3 and iHD 25.2.3: 108
 decode + low-power encode at about 140 fps, 1080p to 720p with VPP scaling about 200 fps,
 HEVC encode about 40 fps (non-free driver); `intel_gpu_top` works.
 
-Not done yet: the DX517 on the eSATA port (the expansion-unit driver matches DMI vendor
-"Synology Inc.", this BIOS says "Synology").
+A DX517 on the eSATA port: see the [DS918+ notes](../apollolake/README.md#dx517-on-the-esata-port).
+Not tried on this platform yet.

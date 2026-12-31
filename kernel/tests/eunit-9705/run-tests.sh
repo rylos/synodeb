@@ -64,7 +64,7 @@ mut p4_new_pulse   's/\(code & EU_P4_FAN\)\) & ~EU_P4_POWER_PULSE;/(code \& EU_P
 mut p1_new_buzzer  's/return \(\(cur & ~m\) \| \(v & m\)\) & ~EU_P1_BUZZER;/return (cur \& ~m) | (v \& m);/; s/u8 m = mask & p1_mask & ~EU_P1_BUZZER;/u8 m = mask \& p1_mask;/'
 mut row_bays       's/\.name = "DX517", \.bays = 5/.name = "DX517", .bays = 4/'
 mut row_dx1222     's/\.led_bit = \{ 3, 2, 1 \}/.led_bit = { 0, 1, 2 }/'
-mut row_confirmed  's/\.name = "DX517", (.*)\n(.*)\} \},/.name = "DX517", $1\n$2}, .confirmed = true },/'
+mut row_confirmed  's/\.name = "RX418", (.*)\n(.*)\} \},/.name = "RX418", $1\n$2}, .confirmed = true },/'
 mut row_led_bit5   's/\.name = "RX1217", (.*)\n\t  \.led_bit = \{ 0, 1, 2 \}/.name = "RX1217", $1\n\t  .led_bit = { 0, 1, 5 }/'
 mut retry_any_err  's/return \(err == -EIO \|\| err == -EAGAIN\) && fails < EU_LED_TRIES;/return err \&\& fails < EU_LED_TRIES;/'
 mut retry_forever  's/return \(err == -EIO \|\| err == -EAGAIN\) && fails < EU_LED_TRIES;/return (err == -EIO || err == -EAGAIN) \&\& (fails < EU_LED_TRIES || fails);/'

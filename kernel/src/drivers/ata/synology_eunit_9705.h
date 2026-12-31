@@ -173,8 +173,8 @@ struct eu_type {
  * One row per unit ID. Bays, PMPs and fans: Synology's published
  * specifications, three bays per PMP on the multi-PMP units. The
  * DX1222 LED bits are in reverse order. Rows other than the DX1215
- * are not confirmed on hardware yet: the driver writes their fan level
- * and LEDs only if told to (eu_type_writable()).
+ * and the DX517 are not confirmed on hardware yet: the driver writes
+ * their fan level and LEDs only if told to (eu_type_writable()).
  */
 static const struct eu_type eu_types[] = {
 	{ .id = 0x11, .name = "RX413", .bays = 4, .pmps = 1, .fans = 3,
@@ -186,7 +186,7 @@ static const struct eu_type eu_types[] = {
 	{ .id = 0x14, .name = "RX1217", .bays = 12, .pmps = 4, .fans = 3,
 	  .led_bit = { 0, 1, 2 } },
 	{ .id = 0x15, .name = "DX517", .bays = 5, .pmps = 1, .fans = 2,
-	  .led_bit = { 0, 1, 2, 3, 4 } },
+	  .led_bit = { 0, 1, 2, 3, 4 }, .confirmed = true },
 	{ .id = 0x16, .name = "RX418", .bays = 4, .pmps = 1, .fans = 3,
 	  .led_bit = { 0, 1, 2, 3 } },
 	{ .id = 0x17, .name = "DX1222", .bays = 12, .pmps = 4, .fans = 2,

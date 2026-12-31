@@ -20,8 +20,8 @@
  * DX1215 bay = 3 * EMID + fan-out port + 1 (checked tray by tray).
  *
  * Each 88SM9705 unit model has its own unit ID in page 0 bits 4:0 of its
- * master PMP, and all of them use the same GPIO word encoding. Only the
- * DX1215 row is confirmed on hardware. The other rows are read-only (fan
+ * master PMP, and all of them use the same GPIO word encoding. The DX1215
+ * and DX517 rows are confirmed on hardware. The others are read-only (fan
  * alarms, fan level, sysfs) unless unconfirmed_writes=1, and the log says
  * which row and whether it is confirmed. A PMP whose unit ID is not in the
  * table gets read-only sysfs files and nothing else.
@@ -29,14 +29,18 @@
  * Nothing but reads goes to a PMP before page 0 has shown a unit ID of
  * the table: on a PMP found set up only the read protocol (page select
  * words, the two output-enable values), and a PMP found in the power-on
- * state is set up only when a master of a table unit on the same
- * controller is already identified (or with setup_unidentified=1). The
- * GPIO state found at the first look is logged once per PMP.
+ * state is set up only on a host with a Synology DMI vendor string, or
+ * when a master of a table unit on the same controller is already
+ * identified, or with setup_unidentified=1. A DX517 has one PMP, which
+ * stays in the power-on state until the host sets it up (measured on a
+ * DS918+), so there is no other PMP to identify it by. Without a table
+ * unit ID in page 0 the PMP is put back as found. The GPIO state found at
+ * the first look is logged once per PMP.
  *
  * Binding: the driver looks at AHCI ports of supported Synology hosts only
- * (DMI vendor "Synology Inc."; the DS2415+, whose BIOS has placeholder DMI
- * strings, by DMI or, when the kernel has no DMI, by the ACPI FADT OEM IDs,
- * and in both cases by PCI topology), plus the ports named with the "ports"
+ * (DMI vendor "Synology Inc." or "Synology"; the DS2415+, whose BIOS has
+ * placeholder DMI strings, by DMI or, when the kernel has no DMI, by the
+ * ACPI FADT OEM IDs, and in both cases by PCI topology), plus the ports named with the "ports"
  * parameter. On those ports it acts only where a 1b4b:9705 PMP is attached,
  * so the internal bays that share a controller with an eSATA port are never
  * touched, and neither is a 88SM9705 on any other machine (generic eSATA
@@ -174,6 +178,7 @@ struct eu_cand {
 
 static struct eu_cand eu_cands[EU_MAX_CTRLS];
 static int eu_ncands;
+static bool eu_synology_host;		/* DMI vendor of eu_dmi_synology */
 static DEFINE_IDA(eu_ida);
 
 /* --------------------------------------------------------- register cycle */
@@ -982,6 +987,7 @@ static u8 eu_master_id(struct eu_ctrl *c)
 /* caller holds lock: page 0 of a PMP not identified yet */
 static void eu_identify(struct eu_ctrl *c, struct eu_port *p)
 {
+	bool any = setup_unidentified || eu_synology_host;
 	u8 mid = eu_master_id(c);
 	struct eu_req r;
 	int ret;
@@ -989,11 +995,11 @@ static void eu_identify(struct eu_ctrl *c, struct eu_port *p)
 	if (p->given_up || (p->fails && time_before(jiffies, p->next)))
 		return;
 	/* power-on state: nothing changed since, no command needed */
-	if (p->parked && !mid && !setup_unidentified)
+	if (p->parked && !mid && !any)
 		return;
 	eu_req_init(&r, NULL, BIT(0));
-	r.setup = mid || setup_unidentified;
-	r.g.id = setup_unidentified ? 0 : mid;
+	r.setup = mid || any;
+	r.g.id = any ? 0 : mid;
 	ret = eu_cycle(p->ap, &r);
 	if (r.found && !p->logged) {
 		p->logged = true;
@@ -1243,9 +1249,10 @@ static struct platform_driver eu_driver = {
 
 /* ----------------------------------------------------------------- hosts */
 
-/* Synology hosts with a DMI vendor string of their own (e.g. DS923+) */
+/* Synology hosts with a DMI vendor string of their own (DS923+; DS918+, DS920+) */
 static const struct dmi_system_id eu_dmi_synology[] = {
 	{ .matches = { DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Synology Inc.") } },
+	{ .matches = { DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Synology") } },
 	{ }
 };
 
@@ -1268,6 +1275,7 @@ static const struct dmi_system_id eu_dmi_ds2415p[] = {
 
 static const struct dmi_system_id eu_dmi_all[] = {
 	{ .matches = { DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Synology Inc.") } },
+	{ .matches = { DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Synology") } },
 	{
 		.matches = {
 			DMI_EXACT_MATCH(DMI_SYS_VENDOR, "Insyde"),
@@ -1416,10 +1424,12 @@ static int __init eu_init(void)
 	int i, ret;
 
 	if (dmi_check_system(eu_dmi_ds2415p) ||
-	    (!dmi_get_system_info(DMI_SYS_VENDOR) && eu_acpi_ds2415p()))
+	    (!dmi_get_system_info(DMI_SYS_VENDOR) && eu_acpi_ds2415p())) {
 		eu_find_ds2415p();
-	else if (dmi_check_system(eu_dmi_synology))
+	} else if (dmi_check_system(eu_dmi_synology)) {
+		eu_synology_host = true;
 		eu_find_synology();
+	}
 	eu_parse_ports();
 	if (!eu_ncands)
 		return -ENODEV;
