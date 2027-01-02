@@ -154,7 +154,12 @@ check "--replace-debian" "$S install --yes --replace-debian ${LOCAL[*]+${LOCAL[*
 # --- boot method stage1: the installer is told, status names it, backup and restore as for direct
 $S uninstall --yes >/dev/null
 check "--boot with another value refused" "! $S install --yes --boot kexec ${LOCAL[*]+${LOCAL[*]}} 2>/dev/null"
-check "install --boot stage1: the installer command line says so" "$S install --yes --network dhcp --boot stage1 ${LOCAL[*]+${LOCAL[*]}} > $T/i4.out && st && grep -q ' synodeb.boot=stage1' $T/conf"
+if grep -q '^BOOT_METHODS=.*stage1' $W/boards/"$(echo "${SYNODEB_TEST_MODEL:-DS923+}" | tr 'A-Z' 'a-z' | sed 's/+/plus/')".conf; then
+    check "install --boot stage1: the installer command line says so" "$S install --yes --network dhcp --boot stage1 ${LOCAL[*]+${LOCAL[*]}} > $T/i4.out && st && grep -q ' synodeb.boot=stage1' $T/conf"
+else
+    before=$(dom_sha)
+    check "install --boot stage1: refused, the board file does not list it" "! $S install --yes --network dhcp --boot stage1 ${LOCAL[*]+${LOCAL[*]}} > $T/i4.out 2>&1 && grep -q 'boot stage1: not available for the' $T/i4.out && [ \"\$(dom_sha)\" = $before ]"
+fi
 check "install without --boot: no synodeb.boot" "$S cancel >/dev/null && $S install --yes --network dhcp ${LOCAL[*]+${LOCAL[*]}} > $T/i5.out && st && ! grep -q 'synodeb.boot' $T/conf"
 $S uninstall --yes >/dev/null
 fake_debian 12 11 12 11
