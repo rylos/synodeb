@@ -10,8 +10,8 @@ through stage1 and 6 s started directly. On a DS2415+ a reboot with stage1 took 
 command to an SSH login.
 
 The `BOOT_METHODS` line of a board file lists the methods a model may use. Stage1 was run on a DS2415+
-(Avoton, with a board file that is not in this repository), not on a DS923+. The Avoton models are work in
-progress (`--experimental`).
+(Avoton, with a local board file; the one in this repository lists the direct method only), not on a
+DS923+. The Avoton models are work in progress (`--experimental`).
 
 ## How it works
 
