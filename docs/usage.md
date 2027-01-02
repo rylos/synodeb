@@ -11,6 +11,7 @@ They are in `/usr/sbin`, which is not in a normal user's `PATH`: run them with `
 | `sudo synodeb-dom status` | boot entries, their command line and the kernels on the DOM (`--json`: the same as one JSON object, for other tools) |
 | `sudo synodeb-dom default debian\|debian-old\|dsm` | default boot entry (then reboot) |
 | `sudo synodeb-dom sync --root DIR` | copy the kernels of a root snapshot mounted on DIR to the DOM, before booting it ([kernel](kernel.md#rolling-the-root-back-to-a-snapshot)) |
+| `sudo synodeb-dom stage1-update` | boot method stage1: build the stage-1 initramfs and copy it to the DOM ([stage1](stage1.md)) |
 | `sudo synodeb-dom setup` | rewrite the boot entries (after changing `/etc/default/synodeb`, or when `status` says they are outdated) |
 | `sudo synodeb-ups status` | UPS, Safe Mode and NUT driver (`--json`: the same as one JSON object, for other tools) |
 | `sudo synodeb-ups test quick` | UPS battery self-test (`deep`, `stop`, `result`) |

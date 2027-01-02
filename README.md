@@ -138,6 +138,7 @@ warns once about the certificate). Problems with rynas go to
 - [Installation](docs/install.md): steps, choosing disks, keeping DSM, `synodeb-setup.sh`
 - [On the installed system](docs/usage.md): commands, configuration, UPS, notifications
 - [Kernel](docs/kernel.md): series, updates, headers and DKMS
+- [Boot method stage1](docs/stage1.md): an optional way to boot: a small kernel on the DOM starts the installed one with kexec
 - [How it works and building](docs/development.md): DOM, drivers, build, CI, models
 - [Serial console](docs/serial.md), for debugging
 - [Adding a model](docs/porting.md): what a new model needs, support tiers
